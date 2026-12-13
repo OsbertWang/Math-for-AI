@@ -1,0 +1,849 @@
+\chapter{统计与估计}
+\label{chap:ch06}
+
+% 本章目标：把数据变成参数值。说明最大似然及其近亲正是机器学习中
+% 标准损失函数的来源。
+
+\Cref{chap:ch05} 总是已知分布。硬币正面概率为 $\theta = 0.8$，等待时间的
+速率为 $\lambda = 2$，高斯的均值为 $\mu$、方差为 $\sigma^2$，而问题都是关于
+这些分布会产生的数据。真实问题恰好反过来。我们拥有数据——一串抛掷结果、测量
+到的时间，或带标签的图像——却不知道参数。\emph{统计}是从数据反推产生它们的
+分布的艺术，而\emph{估计}是其中为每个未知参数指定一个数值的部分。
+
+训练模型也正是如此。神经网络是一个拥有数百万参数的分布，训练从数据中挑选这些
+参数的值。本章展示这个选择是如何做出的，以及你在实践中遇到的损失函数——平方
+误差与交叉熵——为何不是任意的：两者都源自同一个原理，即最大似然。
+
+\section{最大似然估计}
+\label{sec:ch06-mle}
+
+\subsection{基本思想}
+\label{sec:ch06-mle-idea}
+
+有人递给我们一枚硬币，我们抛了 $N = 10$ 次：
+\[
+  \text{H, T, H, H, H, T, H, H, T, H} ,
+\]
+总共 $k = 7$ 次正面。这枚硬币的正面概率 $\theta$ 是多少？大多数人会不假思索地
+回答 $0.7$。最大似然解释了为什么这个答案是对的，并给出一个在直觉无能为力的
+情形下依然有效的方法。
+
+这个想法是尝试 $\theta$ 的候选值，对每个值都问一句：\emph{如果这是真值，我们
+实际看到的数据有多大可能？}各次抛掷独立，所以由 \Cref{sec:ch05-independence}，
+这个确切序列的概率是其各次抛掷概率的乘积——每次正面一个 $\theta$，每次反面一个
+$1 - \theta$：
+\[
+  L(\theta) = \theta^7 (1 - \theta)^3 .
+\]
+有些 $\theta$ 值使数据相当可信，另一些则使数据非常令人意外：
+\[
+  L(0.5) \approx 0.00098, \qquad
+  L(0.7) \approx 0.00222, \qquad
+  L(0.9) \approx 0.00048 .
+\]
+一枚公平硬币大约每千次尝试才产生一次这个确切序列；一枚 $\theta = 0.7$ 的硬币
+产生的频率是它的两倍还多。一枚 $\theta = 0.9$ 的硬币很少会给出多达三次反面。
+\emph{最大似然估计}就是使观测数据最可能出现的那个值，\Cref{fig:ch06-likelihood}
+显示它是 $\theta = 0.7$。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      name=lik, width=0.48\textwidth, height=0.36\textwidth,
+      xmin=0, xmax=1, ymin=0, ymax=2.6,
+      xtick={0, 0.5, 0.7, 1}, ytick={0, 1, 2},
+      xlabel={$\theta$}, ylabel={$L(\theta) \times 10^3$},
+      axis lines*=left, title={\small 似然},
+    ]
+      \addplot[very thick, blue!60!black, domain=0:1, samples=150]
+        {1000*x^7*(1-x)^3};
+      \addplot[dashed, accent] coordinates {(0.7,0) (0.7,2.2236)};
+      \fill[accent] (axis cs:0.7,2.2236) circle (2pt);
+      \fill[blue!60!black] (axis cs:0.5,0.977) circle (1.6pt);
+      \fill[blue!60!black] (axis cs:0.9,0.478) circle (1.6pt);
+    \end{axis}
+    \begin{axis}[
+      at={(lik.east)}, anchor=west, xshift=0.07\textwidth,
+      width=0.48\textwidth, height=0.36\textwidth,
+      xmin=0, xmax=1, ymin=-22, ymax=-4,
+      xtick={0, 0.5, 0.7, 1}, ytick={-20, -15, -10, -5},
+      xlabel={$\theta$}, ylabel={$\ell(\theta)$},
+      axis lines*=left, title={\small 对数似然},
+    ]
+      \addplot[very thick, blue!60!black, domain=0.04:0.985, samples=150]
+        {7*ln(x) + 3*ln(1-x)};
+      \addplot[dashed, accent] coordinates {(0.7,-22) (0.7,-6.109)};
+      \fill[accent] (axis cs:0.7,-6.109) circle (2pt);
+    \end{axis}
+  \end{tikzpicture}
+  \caption{$10$ 次抛掷中 $7$ 次正面的似然 $L(\theta) = \theta^7(1 - \theta)^3$
+    （左）及其对数 $\ell(\theta)$（右）。两者在同一处，即 $\hat\theta = 0.7$
+    （红色）处达到峰值。左边的点标出 $\theta = 0.5$ 与 $\theta = 0.9$，它们对
+    数据的解释较差。}
+  \label{fig:ch06-likelihood}
+\end{figure}
+
+注意自 \Cref{chap:ch05} 以来发生的变化。在那里，$\theta$ 固定而数据变化：
+$\theta^7(1 - \theta)^3$ 是一个序列的概率。这里数据固定，因为它已经发生，而
+我们改变 $\theta$。同一个公式，作为参数的函数来读，就称为\emph{似然}。它是
+每个候选参数的得分，而不是参数之上的概率分布：\Cref{fig:ch06-likelihood} 左边
+曲线之下的面积不是 $1$，而 $L(0.7) = 0.0022$ 也不意味着``$\theta$ 以概率
+$0.0022$ 等于 $0.7$''。要把似然变成关于 $\theta$ 的概率，需要先验和贝叶斯
+法则，这是下一节的主题。
+
+\subsection{数学流程}
+\label{sec:ch06-mle-flow}
+
+硬币问题完整地展示了这个方法。一般而言，我们有数据 $x_1, \dots, x_N$ 和来自
+\Cref{sec:ch05-distributions} 的一个分布族 $p(x; \theta)$，并假设这些数据点是
+从该族的某个成员中\emph{独立}抽取的。这样的数据称为\emph{独立同分布}
+（independent and identically distributed），简称 \emph{i.i.d.}。
+
+\begin{definition}[似然与最大似然估计]
+  \label{def:mle}
+  参数值 $\theta$ 对 i.i.d.\ 数据 $x_1, \dots, x_N$ 的\emph{似然}是
+  \[
+    L(\theta) = \prod_{i=1}^{N} p(x_i; \theta) ,
+  \]
+  而\emph{对数似然}是它的对数，
+  \[
+    \ell(\theta) = \log L(\theta) = \sum_{i=1}^{N} \log p(x_i; \theta) .
+  \]
+  \emph{最大似然估计}（MLE）是使它们最大的参数值，
+  \[
+    \hat\theta = \operatorname*{arg\,max}_{\theta}\, \ell(\theta) .
+  \]
+\end{definition}
+
+$\hat\theta$ 中的帽子标记着由数据算出的估计，与真实但未知的 $\theta$ 相对。
+记号 $\operatorname*{arg\,max}$ 意为``达到最大值处的 $\theta$ 值''，而不是最大
+值本身。对于连续分布，$p(x; \theta)$ 是密度，似然就是密度的乘积；其余一切不变。
+
+\paragraph{为什么取对数？}
+对数单调递增，所以 $L$ 与 $\ell = \log L$ 同升同降，并在同一个 $\theta$ 处达到
+峰值，正如 \Cref{fig:ch06-likelihood} 所示。改为最大化 $\ell$ 我们什么也不损失，
+反而获得三样好处。
+\begin{itemize}
+  \item \emph{求和比求积容易。}乘积的对数是对数之和，而和的导数就是导数之和，
+    每个数据点一项。
+  \item \emph{指数降下来。}许多密度（如高斯）是指数函数，对数能把它还原成简单
+    的多项式。
+  \item \emph{数值保持可表示。}一千个概率的乘积远小于计算机能存储的最小数，
+    会舍入为 $0$。它们对数的和却只是一个普通的负数。
+\end{itemize}
+优化软件，以及机器学习总体上，偏好最小化，所以实践中我们最小化\emph{负对数
+似然}（NLL）$-\ell(\theta)$，通常再除以 $N$ 使其成为数据上的平均值。最大化
+$\ell$ 与最小化 $-\ell$ 是同一个问题。
+
+\paragraph{流程。}
+每个最大似然问题都遵循同样的五个步骤。
+\begin{enumerate}
+  \item \emph{选择模型。}挑选一个适合数据的族 $p(x; \theta)$：是或否的结果用
+    伯努利，测量值用高斯，等等（\Cref{tab:ch05-distributions}）。
+  \item \emph{写出似然。}假设 i.i.d.\ 数据，$L(\theta) = \prod_i p(x_i;
+    \theta)$。
+  \item \emph{取对数}，把乘积变成和 $\ell(\theta) = \sum_i \log p(x_i;
+    \theta)$，并化简。
+  \item \emph{最大化。}令导数为零，$\ell'(\theta) = 0$；若有多个参数则令梯度
+    $\nabla \ell(\theta) = \vect{0}$（\Cref{sec:ch02-gradient}），再求解。当方程
+    无法手解时，改为对 $-\ell$ 运行梯度下降（\Cref{sec:ch02-gd}）。
+  \item \emph{检查。}确认解是最大值而非最小值，例如用二阶导数，并确认它合理。
+\end{enumerate}
+下面的例子为 \Cref{chap:ch05} 中的分布走一遍这个流程。
+
+\begin{example}[伯努利]
+  \label{ex:ch06-mle-bernoulli}
+  我们观测到 $N$ 次抛硬币 $x_i \in \{0, 1\}$，其中 $k$ 次正面。模型是伯努利，
+  $p(x; \theta) = \theta^x (1 - \theta)^{1 - x}$，所以似然为 $\theta^k (1 -
+  \theta)^{N - k}$，且
+  \[
+    \ell(\theta) = k \log\theta + (N - k) \log(1 - \theta) .
+  \]
+  它的导数是
+  \[
+    \ell'(\theta) = \frac{k}{\theta} - \frac{N - k}{1 - \theta} .
+  \]
+  令其为零得 $k(1 - \theta) = (N - k)\theta$，化简为 $k = N\theta$，所以
+  \[
+    \hat\theta = \frac{k}{N} ,
+  \]
+  即正面的比例。当 $k = 7$、$N = 10$ 时这是 $0.7$，那个直觉上的答案。要检查它是
+  最大值，二阶导数 $\ell''(\theta) = -k/\theta^2 - (N - k)/(1 - \theta)^2$ 对每个
+  $\theta$ 都为负，所以 $\ell$ 是凹的（\Cref{sec:ch01-concave}），其斜率为零的
+  点就是它唯一的最大值。
+\end{example}
+
+\begin{example}[高斯]
+  \label{ex:ch06-mle-gaussian}
+  一个传感器报告了同一物理量的五个读数，
+  \[
+    2.1, \quad 1.7, \quad 2.6, \quad 2.2, \quad 1.9 ,
+  \]
+  我们把它们建模为从 $\mathcal{N}(\mu, \sigma^2)$ 中的抽取，两个参数都未知。
+  \Cref{def:gaussian} 中高斯密度的对数是 $-\tfrac12\log(2\pi\sigma^2) - (x -
+  \mu)^2/(2\sigma^2)$，所以对 $N$ 个数据点，
+  \[
+    \ell(\mu, \sigma^2) = -\frac{N}{2}\log(2\pi\sigma^2)
+      - \frac{1}{2\sigma^2}\sum_{i=1}^{N} (x_i - \mu)^2 .
+  \]
+  有两个参数，所以令两个偏导数都为零。对 $\mu$，
+  \[
+    \frac{\partial \ell}{\partial \mu}
+    = \frac{1}{\sigma^2} \sum_{i=1}^{N} (x_i - \mu) = 0
+    \quad\Longrightarrow\quad
+    \hat\mu = \frac{1}{N}\sum_{i=1}^{N} x_i = \bar{x} ,
+  \]
+  即样本均值。对 $\sigma^2$，把它当作单一变量，
+  \[
+    \frac{\partial \ell}{\partial \sigma^2}
+    = -\frac{N}{2\sigma^2} + \frac{1}{2\sigma^4}\sum_{i=1}^{N} (x_i - \mu)^2
+    = 0
+    \quad\Longrightarrow\quad
+    \hat\sigma^2 = \frac{1}{N}\sum_{i=1}^{N} (x_i - \hat\mu)^2 ,
+  \]
+  即到样本均值的平均平方距离。对于这五个读数，$\hat\mu = 10.5/5 = 2.1$，偏差为
+  $0$、$-0.4$、$0.5$、$0.1$、$-0.2$，且 $\hat\sigma^2 = 0.46/5 = 0.092$，标准差
+  为 $\hat\sigma \approx 0.30$。
+\end{example}
+
+方差的最大似然估计除以 $N$，而 \Cref{sec:ch04-pca-variance} 的样本协方差除以
+$N - 1$。两者都在使用。除以 $N$ 得到使数据最可能的参数；除以 $N - 1$ 则纠正了
+$\hat\sigma^2$ 的一个偏小的倾向，因为偏差是从 $\bar{x}$（它位于数据的正中间）
+而非真实均值来度量的。这个差异随 $N$ 增大而消失；我们在本章后面还会回到它。
+
+\begin{example}[指数分布]
+  \label{ex:ch06-mle-exponential}
+  \Cref{ex:ch05-exponential} 中服务器五次请求之间的间隔是 $0.3$、$0.8$、$0.1$、
+  $0.6$ 和 $0.2$ 秒。用指数密度 $\lambda e^{-\lambda t}$，
+  \[
+    \ell(\lambda) = \sum_{i=1}^{N} \bigl(\log\lambda - \lambda t_i\bigr)
+    = N\log\lambda - \lambda \sum_{i=1}^{N} t_i ,
+    \qquad
+    \ell'(\lambda) = \frac{N}{\lambda} - \sum_{i=1}^{N} t_i .
+  \]
+  令导数为零得 $\hat\lambda = N / \sum_i t_i = 1/\bar{t}$。平均间隔是 $2/5 =
+  0.4$ 秒，所以 $\hat\lambda = 2.5$ 次每秒。由于指数分布的均值是 $1/\lambda$，
+  这个估计不过是把模型的均值与样本均值对齐。
+\end{example}
+
+在全部三个例子中，最大似然估计最终都成了数据的一个自然概括：一个比例、一个
+均值、一个平均平方偏差。这令人安心，但该方法真正的价值在于，当没有自然概括
+自己浮现时它依然有效，如下一小节的模型所示。
+
+\subsection{机器学习中的最大似然}
+\label{sec:ch06-mle-ml}
+
+一个有监督模型并不描述输入 $\vect{x}$；它通过一个条件分布 $p(y \mid \vect{x};
+\vect{w})$ 描述\emph{给定}输入时的标签 $y$，其参数 $\vect{w}$ 就是模型的权重。
+数据是二元组 $(\vect{x}_i, y_i)$，对数似然为
+\[
+  \ell(\vect{w}) = \sum_{i=1}^{N} \log p(y_i \mid \vect{x}_i; \vect{w}) .
+\]
+用最大似然训练，就是选择使观测到的标签最可能的那些权重。对 $p(y \mid \vect{x};
+\vect{w})$ 的两种选择，给出两种最常见的损失函数。
+
+\paragraph{回归：高斯噪声给出平方误差。}
+假设目标是输入的线性函数加上高斯噪声，
+\[
+  y = \vect{w}^\top\vect{x} + b + \varepsilon,
+  \qquad \varepsilon \sim \mathcal{N}(0, \sigma^2) .
+\]
+由 \cref{eq:ch05-gaussian-affine}，给定 $\vect{x}$ 时 $y$ 是均值为 $\hat{y} =
+\vect{w}^\top\vect{x} + b$（即模型的预测）、方差为 $\sigma^2$ 的高斯。对数似然就是
+\Cref{ex:ch06-mle-gaussian} 中的那个，只是每个数据点有自己的均值 $\hat{y}_i$：
+\[
+  \ell(\vect{w}, b) = -\frac{N}{2}\log(2\pi\sigma^2)
+    - \frac{1}{2\sigma^2}\sum_{i=1}^{N} (y_i - \hat{y}_i)^2 .
+\]
+第一项不含权重，第二项是平方误差之和乘以一个负常数。所以
+\[
+  \text{最大化似然}
+  \quad\Longleftrightarrow\quad
+  \text{最小化 } \sum_{i=1}^{N} (y_i - \hat{y}_i)^2 .
+\]
+\emph{最小二乘就是在高斯噪声下的最大似然。}平方误差不是对损失的任意选择；它是
+高斯假设所蕴含的。作为额外收获，像 \Cref{ex:ch06-mle-gaussian} 那样对 $\sigma^2$
+最大化，得到 $\hat\sigma^2 = \frac1N\sum_i (y_i - \hat{y}_i)^2$，即拟合模型的
+均方误差，它告诉我们还剩多少噪声。
+
+这个推导也说明了平方误差何时是\emph{错误的}损失。高斯的尾部很薄
+（\Cref{sec:ch05-gaussian}），所以高斯模型把偏离五个标准差的残差视为几乎不可能，
+平方误差会狠狠地惩罚它。如果数据中含有偶发的野值（outlier），几个坏点就能拖垮
+整个拟合。假设更重尾的噪声，例如密度正比于 $e^{-|\varepsilon|/s}$ 的拉普拉斯
+分布，同样的步骤会导出绝对误差 $\sum_i |y_i - \hat{y}_i|$，它对野值远不敏感。
+
+\paragraph{分类：伯努利标签给出交叉熵。}
+对于标签 $y \in \{0, 1\}$，逻辑回归（\Cref{sec:ch01-ai-functions}）预测 $y = 1$
+的概率，
+\[
+  \hat{p} = \sigma(\vect{w}^\top\vect{x} + b),
+\]
+并把标签建模为参数为 $\hat{p}$ 的伯努利。伯努利 PMF $\hat{p}^{y}(1 -
+\hat{p})^{1 - y}$ 的对数是 $y \log\hat{p} + (1 - y)\log(1 - \hat{p})$，所以平均
+负对数似然为
+\[
+  -\frac{1}{N}\,\ell(\vect{w}, b)
+  = -\frac{1}{N}\sum_{i=1}^{N}
+    \Bigl[\, y_i \log\hat{p}_i + (1 - y_i)\log(1 - \hat{p}_i) \Bigr] .
+\]
+这就是\emph{二分类交叉熵}损失。对于 $K$ 个类别，用 softmax 输出
+$\hat{\vect{p}}_i$ 与独热标签 $\vect{y}_i$，\Cref{sec:ch05-categorical} 中的
+分类对数 PMF 以同样的方式给出\emph{交叉熵}损失 $-\frac1N\sum_i\sum_k
+y_{ik}\log\hat{p}_{ik}$。与最小二乘不同，这里没有最佳权重的公式，但梯度很简单。
+令 $z = \vect{w}^\top\vect{x} + b$，用 \Cref{ex:ch02-sigmoid} 中的 sigmoid 导数
+$\sigma'(z) = \sigma(z)(1 - \sigma(z))$，单个样本的损失有
+\[
+  \frac{\partial}{\partial z}
+  \Bigl(-y\log\sigma(z) - (1 - y)\log\bigl(1 - \sigma(z)\bigr)\Bigr)
+  = \hat{p} - y ,
+\]
+所以由链式法则，关于 $\vect{w}$ 的梯度是 $(\hat{p} - y)\,\vect{x}$：预测减去
+标签，乘以输入。在这个损失上做梯度下降就是训练逻辑回归的方式。负对数似然关于
+$(\vect{w}, b)$ 还是凸的，所以由 \Cref{thm:ch01-local-global}，梯度下降不会卡在
+糟糕的局部极小值。
+
+\begin{aibox}
+  你将要训练的几乎每个模型都是用最大似然拟合的，即使文档只提到损失函数。
+  \begin{itemize}
+    \item PyTorch 中的 \texttt{MSELoss} 是固定方差的高斯的负对数似然，差一个
+      常数。
+    \item \texttt{BCEWithLogitsLoss} 与 \texttt{CrossEntropyLoss} 分别是伯努利与
+      分类标签的负对数似然。
+    \item 预训练语言模型就是对文本做最大似然。由 \Cref{sec:ch05-conditional} 的
+      链式法则，一个文档的对数似然是每个 token 在给定其之前 token 下的对数概率
+      之和，而训练损失是它的相反数，在 token 上取平均。语言模型论文报告的
+      \emph{困惑度}（perplexity）就是 $e$ 的这个平均值次方。
+  \end{itemize}
+  选择损失就是选择噪声模型。当一个损失似乎不适合问题时，问问它假设的是什么
+  分布。
+\end{aibox}
+
+\subsection{最大似然何时会出错}
+\label{sec:ch06-mle-limits}
+
+最大似然完全信任数据，这既是它的优点也是它的缺点。把一枚新硬币抛三次，得到
+三次正面。\Cref{ex:ch06-mle-bernoulli} 的估计是 $\hat\theta = 3/3 = 1$：硬币永远
+正面朝上，反面不可能。三次抛掷之后没人会相信这个，但该方法没有任何异议。在
+数据很少时，最贴合数据的参数既拟合了真相，也拟合了样本的偶然性。这就是
+\emph{过拟合}，而且随着参数数量相对于数据点数量增多而愈发严重。一个拥有数百万
+权重的模型，在小数据集上纯用最大似然训练，可能记住训练标签，而对任何新东西
+预测得很差。
+
+另一个弱点是答案只能与模型一样好。最大似然在\emph{所选族之内}找到最佳参数。
+如果数据不是高斯的，最好的高斯可能依然描述得很差；如果数据不独立，似然的乘积
+公式从一开始就是错的。
+
+从积极的一面看，当模型正确且数据充足时，最大似然难以被超越。随着 $N$ 增大，
+估计收敛到真实参数，而且没有其他合理的估计器能以更小的误差达到那里。上述问题
+是小数据与错误模型的问题。第一个问题有一个原则性的修法：把似然与一个先验结合，
+后者例如说硬币通常接近公平。这正是下一节的主题。
+
+\subsection{代码实践：拟合分布与模型}
+\label{sec:ch06-mle-code}
+
+对于 \Cref{sec:ch06-mle-flow} 中的分布，最大似然估计是数据的一行式概括。从已知
+参数模拟数据再估计回去，是检验公式的最好方法：
+
+\begin{lstlisting}
+import numpy as np
+
+rng = np.random.default_rng(0)
+
+flips = rng.random(1000) < 0.3      # 1000 次抛掷，真实 theta = 0.3
+flips.mean()                        # 0.277：theta_hat = k / N
+
+x = rng.normal(loc=5.0, scale=2.0, size=1000)
+x.mean(), x.std()                   # 4.98, 2.05：mu_hat, sigma_hat
+
+t = rng.exponential(scale=0.5, size=1000)   # 速率 2（scale = 1/速率）
+1 / t.mean()                        # 1.95：lambda_hat = 1 / t_bar
+\end{lstlisting}
+
+\begin{warning}
+  \texttt{np.std} 与 \texttt{np.var} 默认除以 $N$，即最大似然估计；而
+  \texttt{np.cov}、pandas 的 \texttt{.std()} 与 \texttt{torch.std} 除以 $N - 1$。
+  请显式传入 \texttt{ddof=1} 或 \texttt{ddof=0} 来选择。对于
+  \Cref{ex:ch06-mle-gaussian} 的五个传感器读数，两者分别给出方差 $0.092$ 与
+  $0.115$。
+\end{warning}
+
+当没有公式可用时，数值地最小化负对数似然。这里对高斯这样做，以便与公式比较。
+标准差必须为正，所以我们优化它的对数（可以是任意实数）：
+
+\begin{lstlisting}
+from scipy import optimize, stats
+
+def nll(params, x):
+    mu, log_sigma = params
+    return -stats.norm.logpdf(x, loc=mu, scale=np.exp(log_sigma)).sum()
+
+res = optimize.minimize(nll, x0=[0.0, 0.0], args=(x,))
+res.x[0], np.exp(res.x[1])          # 4.98, 2.05：与公式相同
+
+stats.norm.fit(x)                   # (4.98, 2.05)：SciPy 内置的 MLE
+\end{lstlisting}
+
+\texttt{scipy.stats} 中的每个分布都有一个 \texttt{fit} 方法做同样的事。对于带
+高斯噪声的线性回归，最大似然就是最小二乘，NumPy 可以直接求解。噪声水平以残差
+均方根的形式得出：
+
+\begin{lstlisting}
+N = 200
+xs = rng.uniform(0, 10, size=N)
+y = 3.0 * xs + 2.0 + rng.normal(0, 1.5, size=N)  # w = 3, b = 2, sigma = 1.5
+
+X = np.column_stack([xs, np.ones(N)])   # 为 b 准备的一列 1
+w_hat, *_ = np.linalg.lstsq(X, y, rcond=None)
+w_hat                                   # [3.00 2.12]
+resid = y - X @ w_hat
+np.sqrt(np.mean(resid**2))              # 1.56：sigma_hat
+\end{lstlisting}
+
+逻辑回归没有公式，所以我们用梯度下降最小化二分类交叉熵，使用上面推导出的梯度
+$(\hat{p} - y)\,\vect{x}$ 并在数据上取平均：
+
+\begin{lstlisting}
+N = 500
+X = rng.normal(size=(N, 2))
+w_true, b_true = np.array([2.0, -1.0]), 0.5
+p = 1 / (1 + np.exp(-(X @ w_true + b_true)))
+y = (rng.random(N) < p).astype(float)   # 伯努利标签
+
+w, b, eta = np.zeros(2), 0.0, 0.5
+for step in range(2000):
+    p_hat = 1 / (1 + np.exp(-(X @ w + b)))
+    w -= eta * X.T @ (p_hat - y) / N    # 平均 NLL 的梯度
+    b -= eta * np.mean(p_hat - y)
+
+w, b                                    # [1.92 -1.00], 0.51
+\end{lstlisting}
+
+估计值落在真实权重 $(2, -1)$ 与偏置 $0.5$ 附近，并随 $N$ 增大而更接近。像
+scikit-learn 的 \texttt{LogisticRegression} 这样的库用更快的优化器求解同一问题，
+且默认对大权重加惩罚，下一节会把它解释为先验。
+
+\section{最大后验估计}
+\label{sec:ch06-map}
+
+\subsection{基本思想}
+\label{sec:ch06-map-idea}
+
+把一枚硬币抛三次得到三次正面。最大似然断定这枚硬币永远正面朝上
+（\Cref{sec:ch06-mle-limits}），我们立刻拒绝这个结论。为什么？不是因为三次抛掷
+里的任何东西——它们确实被 $\theta = 1$ 最好地解释——而是因为我们在抛掷\emph{之前}
+所知道的：几乎每枚硬币都接近公平，而从不落反面的硬币基本不存在。连续三次正面
+发生在公平硬币上的概率是八分之一。这不寻常，但远不如一枚双面硬币那样不寻常。
+
+最大似然没有地方容纳这类知识。贝叶斯法则有。在 \Cref{sec:ch05-bayes-rule} 中，
+我们把\emph{先验}（看到证据之前每个假设有多可信）与\emph{似然}（每个假设对
+证据的解释有多好）结合，得到\emph{后验}：
+\[
+  \text{后验} \;\propto\; \text{似然} \times \text{先验} .
+\]
+\Cref{ex:ch05-coins} 已经对一袋三枚硬币这样做了。假设是 $\theta$ 的三个值，三次
+正面之后，后验把 $0.794$ 的概率放在 $\theta = 0.8$（最可能的值）上。选择后验
+概率最高的参数就是\emph{最大后验}估计，即 \emph{MAP}。（\emph{A posteriori} 是
+拉丁语``来自其后''：在数据之后。）
+
+对真实硬币唯一的变化是 $\theta$ 可以是 $[0, 1]$ 中的任意数，而非三个之一，所以
+先验必须是 $[0, 1]$ 上的密度。这时 MAP 取后验密度的峰值。简言之：
+\begin{itemize}
+  \item MLE 问：哪个参数使数据最可能？
+  \item MAP 问：给定数据\emph{以及}我们先前所知，哪个参数最可能？
+\end{itemize}
+
+\subsection{数学流程}
+\label{sec:ch06-map-flow}
+
+用 $\mathcal{D} = \{x_1, \dots, x_N\}$ 表示数据，用 $p(\theta)$ 表示参数的先验
+密度。密度形式的贝叶斯法则（\Cref{sec:ch05-bayes-rule}）给出后验
+\[
+  p(\theta \mid \mathcal{D})
+  = \frac{p(\mathcal{D} \mid \theta)\, p(\theta)}{p(\mathcal{D})} .
+\]
+似然 $p(\mathcal{D} \mid \theta)$ 就是 \Cref{def:mle} 中的 $L(\theta)$，现在写成
+条件形式，因为 $\theta$ 被视为一个有自己分布的随机量。
+
+\begin{definition}[最大后验估计]
+  \label{def:map}
+  $\theta$ 的\emph{最大后验}（MAP）估计是使后验密度最大的值，
+  \[
+    \hat\theta_{\text{MAP}}
+    = \operatorname*{arg\,max}_{\theta}\, p(\theta \mid \mathcal{D})
+    = \operatorname*{arg\,max}_{\theta}\,
+      \Bigl[\, \underbrace{\sum_{i=1}^{N} \log p(x_i \mid \theta)}_{\ell(\theta)}
+      + \log p(\theta) \Bigr] .
+  \]
+\end{definition}
+
+从后验到右边方括号经过了两次化简，它们就是 MAP 的全部数学内容。
+\begin{itemize}
+  \item \emph{丢掉证据。}分母 $p(\mathcal{D})$ 对每个 $\theta$ 都是同一个数，所以
+    除以它不移动峰值。我们可以改为最大化 $p(\mathcal{D} \mid \theta)\,p(\theta)$，
+    而且永远不必计算证据——那通常是一个没有公式的积分。
+  \item \emph{取对数。}与 MLE 一样，对数让峰值保持原位，并把乘积变成和。对
+    i.i.d.\ 数据，似然部分变成对数似然 $\ell(\theta)$。
+\end{itemize}
+所以 MAP 的目标是\emph{对数似然加上对数先验}。第一项奖励拟合数据的参数；第二项
+奖励一开始就可信的参数。写成要最小化的量，
+\begin{equation}
+  -\log p(\theta \mid \mathcal{D})
+  = \underbrace{-\ell(\theta)}_{\text{数据拟合}}
+  \;\underbrace{-\log p(\theta)}_{\text{惩罚}}
+  \;+\; \text{常数} .
+  \label{eq:ch06-map-objective}
+\end{equation}
+负对数先验起着\emph{惩罚}的作用，随 $\theta$ 偏离先验所偏好的值而增大。
+
+\paragraph{流程。}
+MAP 遵循 \Cref{sec:ch06-mle-flow} 的流程，多了一个新步骤。
+\begin{enumerate}
+  \item \emph{为数据选择模型} $p(x \mid \theta)$。
+  \item \emph{选择先验} $p(\theta)$，把看到数据之前关于参数的已知信息编码进去。
+  \item \emph{写出对数后验}，差一个常数：$\ell(\theta) + \log p(\theta)$。
+  \item \emph{最大化}它，令导数或梯度为零，或对其相反数做梯度下降。
+  \item \emph{检查}结果是否是最大值且合理。
+\end{enumerate}
+若先验是平的，$p(\theta) = \text{const}$，惩罚就是常数，MAP 与 MLE 给出同样的
+答案。MAP 是带有观点的最大似然；一个没有观点的先验使它保持不变。
+
+\paragraph{概率的先验：贝塔分布。}
+要在硬币问题上运行这个流程，我们需要一个能表达``大概在 $1/2$ 附近''的 $[0, 1]$
+上的密度。标准选择是参数为 $a, b > 0$ 的\emph{贝塔}分布，
+\[
+  p(\theta) = \frac{1}{B(a, b)}\, \theta^{a - 1} (1 - \theta)^{b - 1},
+  \qquad 0 \le \theta \le 1 ,
+\]
+其中 $B(a, b)$ 是使面积为 $1$ 的常数。它的均值是 $a/(a + b)$。当 $a = b = 1$
+时它是均匀密度，完全没有偏好。当 $a = b = 5$ 时它是以 $1/2$ 为中心的一个凸起
+（\Cref{fig:ch06-map}），表示硬币大概接近公平，但可能偏离 $0.1$ 或 $0.2$。$a$ 与
+$b$ 相等且更大时，凸起更窄、观点更强。
+
+\begin{example}[带贝塔先验的硬币]
+  \label{ex:ch06-map-coin}
+  我们观测到 $N$ 次抛掷中 $k$ 次正面，并使用先验 $\text{Beta}(a, b)$。对数后验，
+  差一个常数，是
+  \[
+    \underbrace{k\log\theta + (N - k)\log(1 - \theta)}_{\text{对数似然}}
+    + \underbrace{(a - 1)\log\theta + (b - 1)\log(1 - \theta)}_{\text{对数先验}} .
+  \]
+  它与 \Cref{ex:ch06-mle-bernoulli} 中的伯努利对数似然形式相同，只是有 $k + a - 1$
+  次正面和 $(N - k) + (b - 1)$ 次反面。像那里一样令导数为零，得
+  \[
+    \hat\theta_{\text{MAP}} = \frac{k + a - 1}{N + a + b - 2} .
+  \]
+  用先验 $\text{Beta}(5, 5)$ 和三次抛掷中的三次正面，
+  \[
+    \hat\theta_{\text{MAP}} = \frac{3 + 4}{3 + 8} = \frac{7}{11}
+    \approx 0.64 ,
+  \]
+  对比 $\hat\theta_{\text{MLE}} = 1$。数据把估计拉过 $1/2$、偏向正面，但先验使它
+  远离极端。
+\end{example}
+
+这个公式有一个简单的读法。先验 $\text{Beta}(a, b)$ 就像我们在试验前假装已经看到
+的 $a - 1$ 次正面和 $b - 1$ 次反面，称为\emph{伪计数}（pseudo-count）。MAP 于是
+在真实与想象的抛掷中一起计算正面的比例。先验 $\text{Beta}(5, 5)$ 相当于 $4$ 次
+想象的正面和 $4$ 次想象的反面。后验本身也是一个贝塔分布，$\text{Beta}(a + k,
+b + N - k)$：数据只是把计数加上去。后验仍留在同一族的先验称为\emph{共轭}先验，
+贝塔分布就是伯努利的共轭先验。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.72\textwidth, height=0.4\textwidth,
+      xmin=0, xmax=1, ymin=0, ymax=4.3,
+      xtick={0, 0.5, 0.636, 1}, xticklabels={$0$, $0.5$, $\tfrac{7}{11}$, $1$},
+      ytick={0, 1, 2, 3, 4}, xlabel={$\theta$}, ylabel={密度},
+      axis lines*=left,
+      legend style={at={(0.02,0.98)}, anchor=north west, draw=none,
+        font=\small, fill=none},
+      legend cell align=left,
+    ]
+      \addplot[very thick, green!45!black, dashed, domain=0:1, samples=150]
+        {630*x^4*(1-x)^4};
+      \addplot[very thick, gray, dotted, domain=0:1, samples=150]
+        {4*x^3};
+      \addplot[very thick, blue!60!black, domain=0:1, samples=150]
+        {3960*x^7*(1-x)^4};
+      \addplot[dashed, accent] coordinates {(0.636,0) (0.636,2.926)};
+      \fill[accent] (axis cs:0.636,2.926) circle (2pt);
+      \fill[gray] (axis cs:1,4) circle (2pt);
+      \legend{{先验 $\text{Beta}(5, 5)$},
+        {似然 $\theta^3$（已缩放）},
+        {后验 $\text{Beta}(8, 5)$}}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{三次抛掷三次正面的 MAP。似然（点线，缩放到面积 $1$）在 $\theta = 1$
+    处达到峰值，即 MLE。先验（虚线）偏好 $1/2$ 附近的值。它们的乘积，即后验
+    （实线），是一个折中，其峰值 $7/11$（红色）就是 MAP 估计。}
+  \label{fig:ch06-map}
+\end{figure}
+
+\paragraph{数据最终获胜。}
+保持同样的 $\text{Beta}(5, 5)$ 先验，收集更多抛掷，正面比例始终为 $70\%$。
+\Cref{tab:ch06-map-vs-mle} 展示了这两个估计。数据少时先验占主导，把估计强烈拉向
+$1/2$。随着 $N$ 增大，那 $8$ 个伪计数被真实计数淹没，MAP 趋近 MLE。这正是我们
+想要的行为：证据稀少时先验应引导估计，证据充足时则应让位。
+
+\begin{table}[ht]
+  \centering
+  \small
+  \caption{$\text{Beta}(5, 5)$ 先验下、正面比例为 $70\%$ 的数据（以及三次抛掷三次
+    正面）的 MLE 与 MAP。}
+  \label{tab:ch06-map-vs-mle}
+  \begin{tabular}{@{}rrcc@{}}
+    \toprule
+    正面 $k$ & 抛掷 $N$ & $\hat\theta_{\text{MLE}} = k/N$
+      & $\hat\theta_{\text{MAP}} = (k + 4)/(N + 8)$ \\
+    \midrule
+    $3$ & $3$ & $1.000$ & $0.636$ \\
+    $7$ & $10$ & $0.700$ & $0.611$ \\
+    $70$ & $100$ & $0.700$ & $0.685$ \\
+    $700$ & $1000$ & $0.700$ & $0.698$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{example}[高斯均值配高斯先验]
+  \label{ex:ch06-map-gaussian}
+  回到 \Cref{ex:ch06-mle-gaussian} 的五个传感器读数，均值 $\bar{x} = 2.1$。假设
+  已知传感器噪声的标准差为 $\sigma = 0.3$，且制造商说被测量的量通常约为 $\mu_0 =
+  2.5$，上下浮动 $\tau = 0.2$。我们把它编码为先验 $\mu \sim \mathcal{N}(\mu_0,
+  \tau^2)$。对数后验，去掉常数，是
+  \[
+    -\frac{1}{2\sigma^2}\sum_{i=1}^{N} (x_i - \mu)^2
+    - \frac{1}{2\tau^2}(\mu - \mu_0)^2 .
+  \]
+  它关于 $\mu$ 的导数是
+  \[
+    \frac{1}{\sigma^2}\sum_{i=1}^{N} (x_i - \mu) - \frac{1}{\tau^2}(\mu - \mu_0)
+    = \frac{N}{\sigma^2}(\bar{x} - \mu) - \frac{1}{\tau^2}(\mu - \mu_0) ,
+  \]
+  令其为零得
+  \[
+    \hat\mu_{\text{MAP}}
+    = \frac{\dfrac{N}{\sigma^2}\,\bar{x} + \dfrac{1}{\tau^2}\,\mu_0}
+           {\dfrac{N}{\sigma^2} + \dfrac{1}{\tau^2}} ,
+  \]
+  即样本均值与先验均值的加权平均。这里数据权重是 $N/\sigma^2 = 5/0.09 \approx
+  55.6$，先验权重是 $1/\tau^2 = 25$，所以
+  \[
+    \hat\mu_{\text{MAP}} = \frac{55.6 \times 2.1 + 25 \times 2.5}{80.6}
+    \approx 2.22 .
+  \]
+  数据大约占 $69\%$ 的话语权，先验占 $31\%$。
+\end{example}
+
+这个例子中的权重是\emph{精度}（precision），即方差的倒数，它们衡量每个信息源
+可以信任到什么程度。精确的先验（$\tau$ 小）或嘈杂的数据（$\sigma$ 大）把估计
+推向 $\mu_0$；更多的数据（$N$ 大）把它推向 $\bar{x}$。把估计从原始数据拉向先验值
+称为\emph{收缩}（shrinkage），随着 $N \to \infty$ 它消失，正如
+\Cref{tab:ch06-map-vs-mle} 所示。
+
+\subsection{机器学习中的 MAP：先验就是正则化项}
+\label{sec:ch06-map-ml}
+
+把 MAP 目标 \eqref{eq:ch06-map-objective} 应用到模型的权重上。数据拟合项是负对数
+似然，即 \Cref{sec:ch06-mle-ml} 认定为通常训练损失的那一项。惩罚项来自权重上的
+先验。所以
+\[
+  \text{MAP 训练}
+  \quad=\quad
+  \text{损失} \;+\; \text{对权重的惩罚}.
+\]
+给损失加一个惩罚称为\emph{正则化}，而 MAP 解释了常见惩罚的由来。
+
+\paragraph{高斯先验给出 $L_2$ 惩罚。}
+取 \Cref{sec:ch06-mle-ml} 中的线性回归模型，噪声为 $\mathcal{N}(0, \sigma^2)$，
+并对每个权重放一个独立的高斯先验 $\mathcal{N}(0, \tau^2)$：在看到数据之前，我们
+期望权重很小，大小约为 $\tau$。这个先验的对数是 $-\|\vect{w}\|^2/(2\tau^2)$ 加
+一个常数。把负对数后验乘以 $2\sigma^2$（不移动最小值），得
+\[
+  \sum_{i=1}^{N} (y_i - \vect{w}^\top\vect{x}_i)^2
+  + \lambda\,\|\vect{w}\|^2,
+  \qquad \lambda = \frac{\sigma^2}{\tau^2} .
+\]
+这就是\emph{岭回归}~\cite{hoerl1970ridge}：最小二乘加上 $L_2$ 惩罚。强度
+$\lambda$ 现在有了意义。当数据嘈杂（$\sigma$ 大）或我们确信权重很小（$\tau$ 小）
+时它很大。像最小二乘那样令梯度为零，得到解
+\begin{equation}
+  \hat{\vect{w}}_{\text{MAP}} = (X^\top X + \lambda I)^{-1} X^\top \vect{y},
+  \label{eq:ch06-ridge}
+\end{equation}
+其中 $X$ 的行是输入 $\vect{x}_i^\top$。加入的 $\lambda I$ 还有另一个好处。当权重
+比数据点多，或特征彼此几乎是复制时，$X^\top X$ 奇异或接近奇异
+（\Cref{chap:ch03}），最小二乘没有唯一解。加上 $\lambda I$ 把每个特征值都抬高
+$\lambda$，所以 $X^\top X + \lambda I$ 总是可逆。这个惩罚还使目标强凸
+（\Cref{sec:ch01-strict-strong}），所以恰好有一个最小化点。
+
+\paragraph{拉普拉斯先验给出 $L_1$ 惩罚。}
+若每个权重改为密度正比于 $e^{-|w_j|/s}$ 的拉普拉斯先验，则对数先验是
+$-\sum_j |w_j|/s$，MAP 变成最小二乘加 $\lambda \sum_j |w_j|$，即
+\emph{lasso}~\cite{tibshirani1996lasso}。拉普拉斯密度在 $0$ 处有尖锐的峰，强烈
+相信许多权重恰好为零，而 lasso 的解反映了这一点：它把许多权重设为恰好 $0$，
+选出少数特征并丢弃其余。
+
+\begin{aibox}
+  \emph{权重衰减}（weight decay），即 PyTorch 优化器的 \texttt{weight\_decay}
+  参数，给神经网络的损失加上 $\lambda\|\vect{w}\|^2$（差一个因子 $2$）。用 MAP 的
+  话说，它是每个权重上以零为中心的高斯先验。用交叉熵加权重衰减训练，就是对权重
+  做 MAP 估计。
+
+  先验不必以零为中心。微调预训练模型时，一个把权重拉向预训练权重 $\vect{w}_0$ 的
+  惩罚 $\lambda\|\vect{w} - \vect{w}_0\|^2$ 就是以 $\vect{w}_0$ 为中心的高斯先验：
+  ``新任务大概需要接近已经能用的那些权重''。而伪计数在语言建模中以\emph{加一}
+  （拉普拉斯）平滑的形式出现，它给每个词频都加 $1$，使训练中从未见过的词不会得到
+  概率 $0$。这就是每个词一个伪计数的 MAP，其先验是贝塔分布的多类版本——\emph{狄利
+  克雷}分布。它与让硬币不至于永远正面朝上的那个修法是同一回事。
+\end{aibox}
+
+\subsection{MLE、MAP 及其延伸}
+\label{sec:ch06-map-compare}
+
+\Cref{tab:ch06-mle-map} 把这两种方法并排比较。它们共用同一套机制——一个对数、一个
+求和、一次最大化——区别只在于先验项。
+
+\begin{table}[ht]
+  \centering
+  \small
+  \caption{最大似然与最大后验估计。}
+  \label{tab:ch06-mle-map}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    & MLE & MAP \\
+    \midrule
+    最大化 & $\ell(\theta) = \log p(\mathcal{D} \mid \theta)$
+      & $\ell(\theta) + \log p(\theta)$ \\
+    使用先验知识 & 否 & 是，通过 $p(\theta)$ \\
+    机器学习用语 & 最小化损失 & 最小化损失 $+$ 惩罚 \\
+    小数据 & 可能过拟合，如 $\hat\theta = 1$ & 被拉向先验 \\
+    大数据 & \multicolumn{2}{c}{两者一致} \\
+    主要风险 & 过拟合 & 先验选得不当 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+MAP 依然只返回一个数——后验的峰值——并丢弃分布的其余部分。在
+\Cref{fig:ch06-map} 中，三次抛掷后的后验很宽：$\theta$ 从约 $0.35$ 到 $0.85$ 的
+值都仍可信，而单个数字 $0.64$ 掩盖了这一点。保留整个后验并在其上平均预测，就是
+\emph{贝叶斯推断}。它回答像``我们有多确定？''这类点估计无法回答的问题，代价是
+更多计算，因为 MAP 回避的那个证据积分通常必须被近似。后验均值——对硬币是 $(a +
+k)/(a + b + N)$——是从完整后验中取出的另一种常见点估计；对三次正面它是 $8/13
+\approx 0.62$。
+
+\begin{warning}
+  先验是一种假设，而错误的假设会使答案产生偏差。一个非常自信的先验（伪计数很大、
+  $\tau$ 很小、$\lambda$ 很大）可以在 $N$ 变大之前一直压过数据。实践中先验的强度，
+  例如岭回归中的 $\lambda$，并非由第一性原理导出，而是通过在留出的验证数据上检查
+  表现来选择的。
+\end{warning}
+
+\subsection{代码实践：先验、后验与正则化}
+\label{sec:ch06-map-code}
+
+对于带贝塔先验的硬币，后验是计数更新后的贝塔分布，\texttt{scipy.stats} 直接提供。
+MAP 估计就是它的峰值：
+
+\begin{lstlisting}
+import numpy as np
+from scipy import stats, optimize
+
+a, b = 5, 5                         # 先验 Beta(5, 5)：大致公平
+k, N = 3, 3                         # 三次抛掷三次正面
+
+k / N                               # 1.0：  MLE
+(k + a - 1) / (N + a + b - 2)       # 0.636：MAP，即后验的峰值
+post = stats.beta(a + k, b + N - k) # 后验 Beta(8, 5)
+post.mean()                         # 0.615：后验均值
+post.interval(0.95)                 # (0.349, 0.848)：仍非常不确定
+\end{lstlisting}
+
+最后一行使 \Cref{sec:ch06-map-compare} 的警告变得具体：后验给一个宽达半个单位的
+区间 $95\%$ 的概率。没有公式时，数值地最大化对数后验。代码就是
+\Cref{sec:ch06-mle-code} 的负对数似然再加上负对数先验：
+
+\begin{lstlisting}
+def neg_log_post(theta):
+    log_lik = k * np.log(theta) + (N - k) * np.log(1 - theta)
+    log_prior = stats.beta(a, b).logpdf(theta)
+    return -(log_lik + log_prior)
+
+res = optimize.minimize_scalar(neg_log_post, bounds=(1e-6, 1 - 1e-6),
+                               method='bounded')
+res.x                               # 0.636：与公式一致
+\end{lstlisting}
+
+最后，岭回归展示先验在模型上的作用。我们从先验 $\mathcal{N}(0, 1)$ 中抽取 $15$
+个真实权重，只生成 $20$ 个带噪声的训练样本，并用公式 \eqref{eq:ch06-ridge} 对
+几个 $\lambda$ 值拟合。$\lambda = 0$ 的情形就是普通最小二乘，即 MLE：
+
+\begin{lstlisting}
+rng = np.random.default_rng(0)
+d, N, sigma = 15, 20, 2.0
+w_true = rng.normal(0, 1, size=d)           # 从先验抽取的权重
+
+def make_data(n):
+    X = rng.normal(size=(n, d))
+    return X, X @ w_true + rng.normal(0, sigma, size=n)
+
+X, y = make_data(N)                         # 小训练集
+X_test, y_test = make_data(10_000)          # 大测试集
+
+for lam in [0, 1, 4, 10, 100]:
+    w = np.linalg.solve(X.T @ X + lam * np.eye(d), X.T @ y)
+    train = np.mean((X @ w - y)**2)
+    test = np.mean((X_test @ w - y_test)**2)
+    print(lam, round(train, 2), round(test, 2))
+# lambda  训练   测试
+#   0     0.69   8.87    MLE：训练数据拟合最好，测试最差
+#   1     0.81   6.74
+#   4     1.32   7.31    lambda = sigma^2 / tau^2，来自真实先验
+#  10     2.32   8.71
+# 100     8.48  14.16    先验太强：权重收缩过头
+\end{lstlisting}
+
+这个模式正是本节所预测的。最小二乘几乎完美地拟合了 $20$ 个训练点，误差远低于
+噪声方差 $\sigma^2 = 4$，在新数据上却差得多：它拟合了噪声。适中的先验牺牲一点
+训练误差，在测试集上获益良多。非常强的先验把权重收缩到离零太近，导致模型
+欠拟合。真实先验所蕴含的 $\lambda = 4$ 不错，但在这个小样本上并非最佳；这就是
+实践中在验证数据上调 $\lambda$ 的原因。这种在拟合数据与保持简单之间的权衡，称为
+\emph{泛化}（generalization），是机器学习的核心课题。
+
+\section{小结}
+\label{sec:ch06-summary}
+
+\begin{itemize}
+  \item \emph{估计}反向运行概率：给定数据，找出产生它的分布的参数。训练模型就是
+    估计其权重。
+  \item \emph{似然} $L(\theta) = \prod_i p(x_i; \theta)$ 是观测到的 i.i.d.\ 数据的
+    概率，作为参数的函数来读。它为参数值打分；它不是参数之上的概率分布。
+  \item \emph{最大似然估计}最大化对数似然 $\ell(\theta) = \sum_i \log p(x_i;
+    \theta)$，它与 $L$ 有相同的峰值，但把乘积变成和并避免下溢。实践中我们最小化
+    负对数似然。
+  \item 流程：选模型、写似然、取对数、令导数或梯度为零（或运行梯度下降）、检查
+    结果。它对硬币给出 $\hat\theta = k/N$，对高斯给出样本均值与除以 $N$ 的方差，
+    对指数分布给出 $\hat\lambda = 1/\bar{t}$。
+  \item 常见损失是负对数似然。高斯噪声给出平方误差，所以最小二乘就是最大似然；
+    伯努利与分类标签给出二分类与分类交叉熵，逻辑回归的梯度为 $(\hat{p} -
+    y)\,\vect{x}$。选择损失就是选择噪声模型。
+  \item 最大似然完全信任数据。数据少时它过拟合，例如三次正面给出 $\hat\theta =
+    1$，而且它只与所选模型族一样好。
+  \item \emph{最大后验}估计最大化后验 $p(\theta \mid \mathcal{D}) \propto
+    p(\mathcal{D} \mid \theta)\,p(\theta)$，即对数似然加对数先验。证据
+    $p(\mathcal{D})$ 不依赖于 $\theta$，可以忽略。平的先验给出 MLE。
+  \item 硬币上的 $\text{Beta}(a, b)$ 先验相当于 $a - 1$ 次想象的正面与 $b - 1$ 次
+    想象的反面，给出 $\hat\theta_{\text{MAP}} = (k + a - 1)/(N + a + b - 2)$。高斯
+    均值上的高斯先验给出样本均值与先验均值的精度加权平均。两者中，数据稀少时先验
+    占主导，MAP 随 $N$ 增大而趋近 MLE。
+  \item 权重上的先验就是正则化项：MAP 训练是损失加惩罚。高斯先验给出 $L_2$ 惩罚
+    （岭回归、权重衰减），其中 $\lambda = \sigma^2/\tau^2$；拉普拉斯先验给出 $L_1$
+    惩罚（lasso），它把许多权重设为零。
+  \item MAP 只返回后验的峰值，隐藏了估计有多不确定；贝叶斯推断保留整个后验。先验
+    是一种假设，所以它的强度（如 $\lambda$）通常在验证数据上调。
+\end{itemize}
+
+Deisenroth、Faisal 与 Ong~\cite{deisenroth2020mml} 更详尽地讨论了最大似然、MAP 及
+它们与正则化的联系。

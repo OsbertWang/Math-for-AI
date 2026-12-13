@@ -1,0 +1,877 @@
+\chapter{导数与梯度}
+\label{chap:ch02}
+
+% 本章目标：导数作为函数的局部斜率，即告诉学习算法每个参数该往哪个方向
+% 移动的工具。
+
+\section{单变量函数的导数}
+\label{sec:ch02-single}
+
+训练模型意味着调整其参数使损失更小。要做到这一点，我们需要知道对每个
+参数而言，把它向上微调会让损失上升还是下降，以及变化多大。对单变量函
+数，这个信息是一个单独的数：\emph{导数}。
+
+\subsection{斜率与变化率}
+\label{sec:ch02-slope}
+
+对直线 $f(x) = ax + b$，斜率 $a$ 告诉我们 $f$ 变化得多快：把输入移动
+$h$ 恰好使输出改变 $ah$。曲线没有单一的斜率，但我们可以测量两个邻近点
+之间的平均斜率。在 $x$ 与 $x + h$ 之间，它是
+\[
+  \frac{f(x + h) - f(x)}{h},
+\]
+即穿过 $(x, f(x))$ 与 $(x + h, f(x + h))$ 的\emph{割线}（secant line）
+的斜率。当 $h$ 收缩时，第二个点滑向第一个，割线最终落到恰好在 $x$ 处触
+及曲线的那条线上（\Cref{fig:ch02-secant}）。
+
+\begin{definition}[导数]
+  \label{def:derivative}
+  $f$ 在 $x$ 处的\emph{导数}是
+  \[
+    f'(x) = \lim_{h \to 0} \frac{f(x + h) - f(x)}{h},
+  \]
+  前提是该极限存在。当它存在时，称 $f$ 在 $x$ 处\emph{可微}。我们也把
+  $f'(x)$ 写作 $\dfrac{df}{dx}$ 或 $\dfrac{d}{dx} f(x)$。
+\end{definition}
+
+导数本身是 $x$ 的一个函数：在每个输入处它报告那里图象的斜率。正导数意
+味着 $f$ 在该点递增，负导数意味着递减，导数为零意味着图象在该点暂时平
+坦。
+
+\begin{example}
+  \label{ex:ch02-square}
+  设 $f(x) = x^2$。则
+  \[
+    \frac{f(x + h) - f(x)}{h}
+    = \frac{x^2 + 2xh + h^2 - x^2}{h}
+    = 2x + h,
+  \]
+  当 $h \to 0$ 时它趋近 $2x$。所以 $f'(x) = 2x$。在 $x = 3$ 处，$h = 1,
+  0.1, 0.01, 0.001$ 时的割线斜率分别是 $7$、$6.1$、$6.01$ 与 $6.001$，逼
+  近 $f'(3) = 6$。
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.55\textwidth, height=0.44\textwidth,
+      axis lines=middle, axis on top,
+      xmin=-0.6, xmax=3.4, ymin=-1.5, ymax=10,
+      xtick={1,1.5,2,3}, xticklabels={$1$, , $2$, $3$}, ytick={4,8},
+      xlabel={$x$}, ylabel={$f(x) = x^2$},
+      x label style={anchor=west}, y label style={anchor=south},
+      tick label style={font=\footnotesize},
+      yticklabel style={fill=white, inner sep=1pt},
+      legend style={at={(1.05,0.5)}, anchor=west, draw=none,
+        font=\footnotesize},
+      legend cell align=left,
+    ]
+      \addplot[very thick, blue!60!black, domain=-0.6:3.15, samples=100]
+        {x^2};
+      \addlegendentry{$x^2$}
+      \addplot[thick, gray!45, domain=0:3.3] {4*x - 3};
+      \addlegendentry{割线, $h = 2$ (斜率 $4$)}
+      \addplot[thick, gray!70, domain=0:3.3] {3*x - 2};
+      \addlegendentry{割线, $h = 1$ (斜率 $3$)}
+      \addplot[thick, gray!90!black, domain=0:3.3] {2.5*x - 1.5};
+      \addlegendentry{割线, $h = 0.5$ (斜率 $2.5$)}
+      \addplot[very thick, orange!85!black, domain=-0.2:3.3] {2*x - 1};
+      \addlegendentry{切线 (斜率 $2$)}
+      \addplot[only marks, mark=*, mark size=1.8pt, gray!80!black]
+        coordinates {(3,9) (2,4) (1.5,2.25)};
+      \addplot[only marks, mark=*, mark size=2.2pt, orange!85!black]
+        coordinates {(1,1)};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{$x^2$ 穿过 $x = 1$ 与 $x = 1 + h$（$h = 2, 1, 0.5$）的割线（灰
+    色）。随着 $h$ 收缩，它们的斜率 $4, 3, 2.5$ 逼近切线（橙色）的斜率
+    $f'(1) = 2$。}
+  \label{fig:ch02-secant}
+\end{figure}
+
+\subsection{切线与线性近似}
+\label{sec:ch02-linear-approx}
+
+穿过 $(x, f(x))$、斜率为 $f'(x)$ 的线是\emph{切线}。在 $x$ 附近，它贴着
+图象，这给出本章最有用的公式：
+\begin{equation}
+  f(x + h) \approx f(x) + f'(x)\, h \qquad \text{对小的 } h.
+  \label{eq:ch02-linear-approx}
+\end{equation}
+在任何点附近，可微函数都表现得像一条直线，而导数就是那条直线的斜率。对
+$f(x) = x^2$ 在 $x = 3$ 处，该近似预测 $f(3.1) \approx 9 + 6 \cdot 0.1 =
+9.6$；真值为 $9.61$。
+
+近似~\eqref{eq:ch02-linear-approx} 正是优化器所需要的。假设我们想让 $f$
+更小，并以小的\emph{步长} $\eta > 0$ 从 $x$ 走到 $x - \eta f'(x)$。取
+$h = -\eta f'(x)$，
+\[
+  f\bigl(x - \eta f'(x)\bigr) \approx f(x) - \eta \, f'(x)^2 .
+\]
+由于只要 $f'(x) \ne 0$ 就有 $f'(x)^2 > 0$，这一步会降低 $f$。这是
+\emph{梯度下降}的一步，即我们在 \Cref{sec:ch01-local-global} 中运行的循
+环：逆着导数移动，函数就下降。它只有在 $f'(x) = 0$ 处才不再取得进展。
+
+\begin{aibox}
+  神经网络的损失依赖数百万甚至数十亿个参数，训练就是对每个参数重复这一
+  步：计算损失随那个参数单独移动而如何变化，再把该参数朝相反方向微调。
+  把那些单参数导数收集起来就得到\emph{梯度}，即本章剩余部分的主题。诸如
+  PyTorch 之类的框架使用下面的规则自动计算它们。
+\end{aibox}
+
+\subsection{求导法则}
+\label{sec:ch02-rules}
+
+每次都从定义出发会很慢。实践中我们记住少量基本导数
+（\Cref{tab:ch02-derivatives}），并用几条法则把它们组合起来。
+
+\begin{table}[ht]
+  \centering
+  \caption{一些基本函数的导数。}
+  \label{tab:ch02-derivatives}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    $f(x)$ & $f'(x)$ \\
+    \midrule
+    $c$（常数） & $0$ \\
+    $x^n$ & $n x^{n-1}$ \\
+    $e^x$ & $e^x$ \\
+    $\log x$ & $1/x$ \quad（$x > 0$） \\
+    $\sin x$ & $\cos x$ \\
+    $\cos x$ & $-\sin x$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+对可微的 $f$ 与 $g$ 以及常数 $c$：
+\begin{itemize}
+  \item \emph{和与常数倍：} $(f + g)' = f' + g'$ 且 $(c f)' = c f'$。
+  \item \emph{乘积法则：} $(f g)' = f' g + f g'$。
+  \item \emph{商法则：} $\left(\dfrac{f}{g}\right)' =
+    \dfrac{f' g - f g'}{g^2}$，其中 $g \ne 0$。
+  \item \emph{链式法则：} $\bigl(f(g(x))\bigr)' = f'\bigl(g(x)\bigr)\,
+    g'(x)$。复合函数的变化率是其各部分变化率之积。反向传播——神经网络中
+    计算梯度的算法——正是逐层应用这条法则。
+\end{itemize}
+例如，$\dfrac{d}{dx}\bigl(3x^2 + e^x\bigr) = 6x + e^x$，而由链式法则
+$\dfrac{d}{dx} e^{-x} = e^{-x} \cdot (-1) = -e^{-x}$。
+
+\begin{example}[sigmoid 的导数]
+  \label{ex:ch02-sigmoid}
+  把 sigmoid 写成 $\sigma(x) = (1 + e^{-x})^{-1}$。由链式法则，外函数为
+  $u^{-1}$，内函数为 $u = 1 + e^{-x}$，
+  \[
+    \sigma'(x) = -(1 + e^{-x})^{-2} \cdot \bigl(-e^{-x}\bigr)
+    = \frac{1}{1 + e^{-x}} \cdot \frac{e^{-x}}{1 + e^{-x}}.
+  \]
+  第一个因子是 $\sigma(x)$，第二个是 $1 - \sigma(x)$。因此
+  \[
+    \sigma'(x) = \sigma(x)\bigl(1 - \sigma(x)\bigr).
+  \]
+  导数由函数自身的输出构成，因此已经算出 $\sigma(x)$ 的网络几乎免费得到
+  $\sigma'(x)$。
+\end{example}
+
+这个公式也解释了一个著名的困难。由于 $\sigma(x)$ 与 $1 - \sigma(x)$ 相
+加等于 $1$，它们的乘积至多为 $\tfrac14$，在 $x = 0$ 处达到。远离 $0$ 时
+它极小：$\sigma'(5) \approx 0.0066$。\Cref{fig:ch02-activation-derivatives}(a)
+展示了这一点。当 sigmoid 的输入在任一方向都很大时，导数近乎为零，梯度
+下降步 $-\eta f'(x)$ 几乎不动。堆叠许多这样的层会把这些小因子相乘，这
+就是\emph{梯度消失}（vanishing gradient）问题，也是深度网络转向 ReLU 的
+原因之一。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \pgfplotsset{
+      dv/.style={
+        width=0.44\textwidth, height=0.34\textwidth,
+        axis lines=middle, axis on top,
+        xlabel={$x$}, x label style={anchor=west},
+        title style={yshift=1.5ex},
+        tick label style={font=\footnotesize},
+        yticklabel style={fill=white, inner sep=1pt},
+        legend style={draw=none, font=\footnotesize, fill=none},
+        legend cell align=left,
+      },
+    }
+    \begin{axis}[dv, name=sg, xmin=-6, xmax=6, ymin=-0.15, ymax=1.25,
+        xtick={-4,4}, ytick={1}, title={(a) sigmoid},
+        legend style={at={(0.02,0.98)}, anchor=north west}]
+      \addplot[very thick, blue!60!black, domain=-6:6, samples=100]
+        {1/(1+exp(-x))};
+      \addlegendentry{$\sigma(x)$}
+      \addplot[very thick, orange!85!black, domain=-6:6, samples=100]
+        {exp(-x)/(1+exp(-x))^2};
+      \addlegendentry{$\sigma'(x)$}
+      \addplot[dashed, gray, domain=-6:6] {0.25};
+      \node[anchor=south east, font=\footnotesize, gray!60!black]
+        at (axis cs:6,0.25) {$\tfrac14$};
+    \end{axis}
+    \begin{axis}[dv, at={(sg.east)}, anchor=west, xshift=1.2cm,
+        xmin=-3, xmax=3, ymin=-0.4, ymax=2.6,
+        xtick={-2,2}, ytick={1,2}, title={(b) ReLU},
+        legend style={at={(0.02,0.98)}, anchor=north west}]
+      \addplot[very thick, blue!60!black, domain=-3:2.5, samples=61]
+        {max(0,x)};
+      \addlegendentry{$\operatorname{ReLU}(x)$}
+      \addplot[very thick, orange!85!black, domain=-3:0] {0};
+      \addlegendentry{$\operatorname{ReLU}'(x)$}
+      \addplot[very thick, orange!85!black, domain=0:3] {1};
+      \addplot[only marks, mark=*, mark size=2pt, orange!85!black,
+        mark options={fill=white}] coordinates {(0,0) (0,1)};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{两个激活函数（蓝色）及其导数（橙色）。(a) sigmoid 的导数
+    $\sigma(1 - \sigma)$ 在 $\tfrac14$（虚线）处达到峰值，且对大的 $|x|$
+    近乎为零。(b) ReLU 的导数在 $x < 0$ 时为 $0$，在 $x > 0$ 时为 $1$；
+    在 $0$ 处（空心圆）未定义，那里图象有个角。}
+  \label{fig:ch02-activation-derivatives}
+\end{figure}
+
+\subsection{导数失效之处：角与跳跃}
+\label{sec:ch02-nondiff}
+
+并非每个函数处处都有导数。两类失效在人工智能中很重要。
+
+\paragraph{角。}
+对 $f(x) = |x|$ 在 $x = 0$ 处，割线斜率为 $\bigl(|h| - 0\bigr)/h$，对
+$h > 0$ 为 $1$，对 $h < 0$ 为 $-1$。两侧不一致，因此极限不存在，$|x|$ 在
+$0$ 处不可微。ReLU 有同类角（\Cref{fig:ch02-activation-derivatives}(b)）
+：其斜率在左边为 $0$、右边为 $1$。离开角后，两个函数都完全可微。实践中
+输入恰好落在 $0$ 上极为罕见，因此框架在那里随便选一个值，而 PyTorch 使
+用 $\operatorname{ReLU}'(0) = 0$。
+
+\paragraph{跳跃。}
+\Cref{sec:ch01-ai-functions} 的符号函数在 $0$ 处从 $-1$ 跳到 $1$，因此在
+那里没有导数。其他各处它的导数存在但为 $0$，因为函数是平坦的。无论哪种
+情况，导数都不携带关于哪个方向能改进输出的任何信息。这正是感知机的符号
+函数无法用梯度下降训练、而其光滑替代品 sigmoid 却可以的确切原因。
+
+\subsection{代码实现：数值导数}
+\label{sec:ch02-numerical}
+
+导数的定义给出了一种完全不用微积分来计算它的方法：取一个小的 $h$ 并计
+算割线斜率。\emph{中心差分}
+\[
+  f'(x) \approx \frac{f(x + h) - f(x - h)}{2h}
+\]
+对向右一步与向左一步取平均，对同样的 $h$ 它远比单侧版本精确。这里我们在
+$x = 1$ 处核对 \Cref{ex:ch02-sigmoid} 的 sigmoid 公式：
+
+\begin{lstlisting}
+import numpy as np
+
+def sigmoid(x):
+    return 1 / (1 + np.exp(-x))
+
+def forward_diff(f, x, h):
+    return (f(x + h) - f(x)) / h
+
+def central_diff(f, x, h):
+    return (f(x + h) - f(x - h)) / (2 * h)
+
+x = 1.0
+exact = sigmoid(x) * (1 - sigmoid(x))   # 0.196611933...
+for h in [1e-1, 1e-3, 1e-5]:
+    print(h, abs(forward_diff(sigmoid, x, h) - exact),
+             abs(central_diff(sigmoid, x, h) - exact))
+# 0.1     4.6e-03  5.9e-05
+# 0.001   4.5e-05  5.9e-09
+# 1e-05   4.5e-07  1.8e-12
+\end{lstlisting}
+
+把 $h$ 缩小 $100$ 倍使前向差分的误差缩小约 $100$ 倍，但使中心差分的误差
+缩小约 $10{,}000$ 倍。
+
+\begin{aibox}
+  数值导数用于训练网络太慢：每个参数需要两次函数求值，而模型可能有数十
+  亿个参数。不过，它们是测试手写导数的标准方法。这种\emph{梯度检查}
+  （gradient check）在几个随机点处把解析导数与中心差分做比较；若二者差
+  别超过约 $10^{-6}$，解析公式就有 bug。\texttt{torch.autograd.gradcheck}
+  做的正是这件事。
+\end{aibox}
+
+\section{偏导数与梯度}
+\label{sec:ch02-gradients}
+
+模型有许多参数，其损失是所有这些参数同时的函数。本节把导数推广到函数
+$f\colon \R^n \to \R$。想法很简单：一次只让一个输入变化。
+
+\subsection{偏导数}
+\label{sec:ch02-partial}
+
+取 $f(x_1, x_2) = x_1^2 + 3x_2^2$，其图象是 \Cref{fig:ch02-slices} 中的碗
+。如果我们在某个值处冻结 $x_2$，只让 $x_1$ 移动，$f$ 就变成普通的单变量
+函数，可以像 \Cref{sec:ch02-single} 中那样对它求导。它的导数就是 $f$ 对
+$x_1$ 的\emph{偏导数}。
+
+\begin{definition}[偏导数]
+  \label{def:partial}
+  函数 $f\colon \R^n \to \R$ 在 $\vect{x}$ 处对 $x_i$ 的\emph{偏导数}是
+  \[
+    \frac{\partial f}{\partial x_i}(\vect{x})
+    = \lim_{h \to 0}
+      \frac{f(x_1, \dots, x_i + h, \dots, x_n) - f(x_1, \dots, x_n)}{h},
+  \]
+  前提是该极限存在。只有第 $i$ 个输入移动；其余都保持固定。
+\end{definition}
+
+实践中，我们通过把其他每个变量当作常数、并应用 \Cref{sec:ch02-rules} 的
+法则来计算 $\partial f / \partial x_i$。
+
+\begin{example}
+  \label{ex:ch02-partials}
+  对 $f(x_1, x_2) = x_1^2 + 3x_2^2$，
+  \[
+    \frac{\partial f}{\partial x_1} = 2x_1,
+    \qquad
+    \frac{\partial f}{\partial x_2} = 6x_2 .
+  \]
+  在 $(1, 0.8)$ 处它们为 $2$ 与 $4.8$：移动 $x_2$ 使 $f$ 变化的速率是移
+  动 $x_1$ 的两倍多。对变量相互作用的函数，如 $g(x_1, x_2) = x_1^2 x_2 +
+  e^{x_2}$，被冻结的变量留在答案中：
+  \[
+    \frac{\partial g}{\partial x_1} = 2x_1 x_2,
+    \qquad
+    \frac{\partial g}{\partial x_2} = x_1^2 + e^{x_2}.
+  \]
+\end{example}
+
+几何上，冻结 $x_2$ 用一张竖直平面切过曲面，留下一条曲线，而
+$\partial f / \partial x_1$ 是那条曲线的斜率（\Cref{fig:ch02-slices}）。
+每个偏导数度量沿一个坐标方向的斜率。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.6\textwidth, height=0.45\textwidth,
+      view={-35}{30},
+      xmin=-2, xmax=2, ymin=-1.5, ymax=1.5, zmin=0, zmax=11,
+      xlabel={$x_1$}, ylabel={$x_2$}, zlabel={$f$},
+      xtick={-2,0,2}, ytick={-1,0,1}, ztick={0,5,10},
+      tick label style={font=\footnotesize},
+      legend style={at={(1.02,0.85)}, anchor=north west, draw=none,
+        font=\footnotesize},
+      legend cell align=left,
+    ]
+      \addplot3[surf, shader=interp, colormap/viridis, opacity=0.55,
+        domain=-2:2, y domain=-1.5:1.5, samples=25, forget plot]
+        {x^2 + 3*y^2};
+      \addplot3[very thick, orange!85!black, domain=-2:2, samples=40,
+        samples y=0] ({x}, {0.8}, {x^2 + 1.92});
+      \addlegendentry{切片 $x_2 = 0.8$：斜率 $\partial f / \partial x_1$}
+      \addplot3[very thick, red!70!black, domain=-1.5:1.5, samples=40,
+        samples y=0] ({1}, {x}, {1 + 3*x^2});
+      \addlegendentry{切片 $x_1 = 1$：斜率 $\partial f / \partial x_2$}
+      \addplot3[only marks, mark=*, mark size=2.2pt, black]
+        coordinates {(1, 0.8, 2.92)};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{曲面 $f(x_1, x_2) = x_1^2 + 3x_2^2$。冻结一个输入切出一条穿过点
+    $(1, 0.8)$（黑点）的曲线。两条曲线在那里的斜率就是偏导数
+    $\partial f / \partial x_1 = 2$ 与 $\partial f / \partial x_2 = 4.8$。}
+  \label{fig:ch02-slices}
+\end{figure}
+
+\subsection{梯度}
+\label{sec:ch02-gradient}
+
+把所有偏导数收集进一个向量。
+
+\begin{definition}[梯度]
+  \label{def:gradient}
+  函数 $f\colon \R^n \to \R$ 在 $\vect{x}$ 处的\emph{梯度}是其偏导数的向
+  量：
+  \[
+    \nabla f(\vect{x}) =
+    \left( \frac{\partial f}{\partial x_1}(\vect{x}), \dots,
+           \frac{\partial f}{\partial x_n}(\vect{x}) \right).
+  \]
+\end{definition}
+
+对 $f(x_1, x_2) = x_1^2 + 3x_2^2$，梯度为 $\nabla f(x_1, x_2) = (2x_1,
+6x_2)$，在 $(1, 0.8)$ 处为 $(2, 4.8)$。梯度每个输入一个分量，因此一个损
+失的梯度拥有的分量数恰好与模型的参数数一样多。
+
+梯度扮演的角色与 $f'(x)$ 在单变量中扮演的相同。线性近似
+~\eqref{eq:ch02-linear-approx} 变成
+\begin{equation}
+  f(\vect{x} + \vect{h}) \approx f(\vect{x}) + \nabla f(\vect{x})^\top \vect{h}
+  = f(\vect{x}) + \sum_{i=1}^n \frac{\partial f}{\partial x_i}(\vect{x})\, h_i ,
+  \label{eq:ch02-linear-approx-n}
+\end{equation}
+对小的步长 $\vect{h}$：每个坐标贡献它自己的斜率乘上它自己的变化。例如，
+从 $(1, 0.8)$ 走一步 $\vect{h} = (0.1, -0.1)$ 给出
+$f \approx 2.92 + 2(0.1) + 4.8(-0.1) = 2.64$；真值 $f(1.1, 0.7) = 2.68$
+与之接近。
+
+\paragraph{最陡上升方向。}
+近似~\eqref{eq:ch02-linear-approx-n} 说明了当我们沿任何方向移动时 $f$ 变
+化得多快。沿单位向量 $\vect{u}$ 移动一小段距离 $t$ 使 $f$ 改变约
+$t\, \nabla f(\vect{x})^\top \vect{u}$，因此沿方向 $\vect{u}$ 的变化率为
+\[
+  \nabla f(\vect{x})^\top \vect{u}
+  = \|\nabla f(\vect{x})\| \cos \alpha ,
+\]
+其中 $\alpha$ 是 $\vect{u}$ 与梯度之间的夹角（\Cref{chap:ch03} 的点积公式
+）。由于 $\cos \alpha$ 从 $-1$ 到 $1$ 变化，这给出使梯度有用的三个事实。
+\begin{itemize}
+  \item $f$ 沿 $\nabla f(\vect{x})$ 方向增长最快（$\alpha = 0$），速率为
+    $\|\nabla f(\vect{x})\|$。
+  \item $f$ 沿 $-\nabla f(\vect{x})$ 方向减小最快（$\alpha = \pi$）。
+  \item 在与梯度垂直的方向（$\alpha = \pi / 2$）上，$f$ 到一阶不变化。这
+    些是沿一条\emph{等高线} $\{\vect{x} : f(\vect{x}) = c\}$ 的方向，因此
+    梯度垂直于等高线。
+\end{itemize}
+\Cref{fig:ch02-gradient} 画出了 $x_1^2 + 3x_2^2$ 的等高线（椭圆），梯度箭
+头以直角穿过它们并指向上坡。梯度下降——\Cref{sec:ch02-gd} 的主题——朝相
+反方向走。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.55\textwidth,
+      axis lines=middle, axis on top, axis equal image,
+      xmin=-3.4, xmax=3.4, ymin=-2.1, ymax=2.1,
+      xlabel={$x_1$}, ylabel={$x_2$},
+      x label style={anchor=west}, y label style={anchor=south},
+      xtick={-2,2}, ytick={-1,1},
+      tick label style={font=\footnotesize},
+    ]
+      \draw[gray!60] (axis cs:0,0) ellipse [x radius=1, y radius=0.577];
+      \draw[gray!60] (axis cs:0,0) ellipse [x radius=1.732, y radius=1];
+      \draw[gray!60] (axis cs:0,0) ellipse [x radius=2.449, y radius=1.414];
+      \draw[gray!60] (axis cs:0,0) ellipse [x radius=3.162, y radius=1.826];
+      \foreach \px/\py/\gx/\gy in {
+          1.732/0/0.416/0, 1.2247/0.7071/0.294/0.509,
+          0/1/0/0.72, -1.2247/0.7071/-0.294/0.509,
+          -1.2247/-0.7071/-0.294/-0.509, 0.866/-0.866/0.208/-0.624} {
+        \edef\temp{\noexpand\draw[->, thick, orange!85!black]
+          (axis cs:\px,\py) -- (axis cs:\px+\gx,\py+\gy);}
+        \temp
+      }
+    \end{axis}
+  \end{tikzpicture}
+  \caption{$f(x_1, x_2) = x_1^2 + 3x_2^2$ 的等高线（灰色），即椭圆
+    $f = 1, 3, 6, 10$，以及等高线 $f = 3$ 上各点处的梯度箭头（橙色）。每
+    个箭头都垂直于曲线并指向上坡。}
+  \label{fig:ch02-gradient}
+\end{figure}
+
+\subsection{代码实现：检查一个梯度}
+\label{sec:ch02-gradient-code}
+
+\Cref{sec:ch02-numerical} 的中心差分逐坐标地推广到梯度：把 $x_j$ 上下拨
+动 $h$，让其他坐标固定，取斜率。这里我们在点 $(1, 0.5)$ 处核对
+\Cref{ex:ch02-partials} 中 $g(x_1, x_2) = x_1^2 x_2 + e^{x_2}$ 的偏导数：
+
+\begin{lstlisting}
+import numpy as np
+
+def g(x):
+    return x[0]**2 * x[1] + np.exp(x[1])
+
+def grad_g(x):                        # 来自例 2.3
+    return np.array([2 * x[0] * x[1], x[0]**2 + np.exp(x[1])])
+
+def numerical_grad(f, x, h=1e-5):
+    grad = np.zeros_like(x)
+    for j in range(len(x)):
+        e = np.zeros_like(x)
+        e[j] = h                      # 只移动坐标 j
+        grad[j] = (f(x + e) - f(x - e)) / (2 * h)
+    return grad
+
+x = np.array([1.0, 0.5])
+grad_g(x)                             # [1.0, 2.6487]
+numerical_grad(g, x)                  # [1.0, 2.6487]
+np.abs(grad_g(x) - numerical_grad(g, x)).max()   # 约为 1e-11
+\end{lstlisting}
+
+同一个函数对任何 $f\colon \R^n \to \R$ 都有效，代价是每个坐标求两次
+$f$。
+
+\begin{aibox}
+  在 PyTorch 中，调用 \texttt{loss.backward()} 计算损失对每个参数的梯度，
+  并把它存在每个参数的 \texttt{.grad} 字段里。优化器的一步于是恰好是
+  $\vect{w} \leftarrow \vect{w} - \eta \nabla L$，一次性作用于全部参数张量
+  。与上面的循环不同，\texttt{backward} 不逐个拨动参数：它把链式法则穿过
+  网络，在一次遍历中得到所有偏导数。
+\end{aibox}
+
+\section{梯度下降}
+\label{sec:ch02-gd}
+
+在光滑谷底，地面是平的，因此可微函数的极小值是梯度为零的点。对
+$f(x) = x^2$ 我们可以徒手解 $f'(x) = 2x = 0$。对大多数函数——包括每个神
+经网络的损失——方程 $\nabla f(\vect{x}) = \vect{0}$ 没有解公式。梯度下降
+通过从某处出发、反复向下坡走来找到极小值。
+
+\subsection{算法}
+\label{sec:ch02-gd-algorithm}
+
+要最小化可微函数 $f\colon \R^n \to \R$：
+\begin{enumerate}
+  \item 选择起点 $\vect{x}_0$、\emph{步长}（或\emph{学习率}）$\eta > 0$ 与
+    容差 $\varepsilon > 0$。
+  \item 对 $k = 0, 1, 2, \dots$：
+    \begin{enumerate}
+      \item 计算梯度 $\vect{g} = \nabla f(\vect{x}_k)$；
+      \item 若 $\|\vect{g}\| < \varepsilon$，停止并返回 $\vect{x}_k$；
+      \item 否则向下坡走一步：$\vect{x}_{k+1} = \vect{x}_k - \eta\,
+        \vect{g}$。
+    \end{enumerate}
+\end{enumerate}
+
+每一步沿最陡下降方向 $-\nabla f(\vect{x}_k)$ 移动
+（\Cref{sec:ch02-gradient}）。由线性近似~\eqref{eq:ch02-linear-approx-n}
+取 $\vect{h} = -\eta \nabla f(\vect{x}_k)$，
+\[
+  f(\vect{x}_{k+1}) \approx f(\vect{x}_k) - \eta \, \|\nabla f(\vect{x}_k)\|^2 ,
+\]
+因此对足够小的 $\eta$，每一步都降低 $f$，直到梯度消失。步长为
+$\eta \|\nabla f(\vect{x}_k)\|$，因此随着地面在极小值附近变平，步长自动
+缩短，尽管 $\eta$ 保持不变。实践中，循环还会在最大迭代次数之后停止，以
+防它永不收敛。
+
+\subsection{第一个例子}
+\label{sec:ch02-gd-example}
+
+设 $f(x) = (x - 3)^2 + 1$，其极小值为 $f(3) = 1$。它的导数是
+$f'(x) = 2(x - 3)$。从 $x_0 = 0$ 出发，取 $\eta = 0.25$。更新为
+\[
+  x_{k+1} = x_k - 0.25 \cdot 2(x_k - 3) = x_k - 0.5\,(x_k - 3),
+\]
+可改写为 $x_{k+1} - 3 = 0.5\,(x_k - 3)$：每一步都把到极小值的距离减半。
+\Cref{tab:ch02-gd-steps} 列出前几步，\Cref{fig:ch02-step-sizes}(a) 画出
+了它们。
+
+\begin{table}[ht]
+  \centering
+  \caption{从 $x_0 = 0$、$\eta = 0.25$ 出发对 $f(x) = (x - 3)^2 + 1$ 做梯度
+    下降。}
+  \label{tab:ch02-gd-steps}
+  \begin{tabular}{@{}cccc@{}}
+    \toprule
+    $k$ & $x_k$ & $f(x_k)$ & $f'(x_k)$ \\
+    \midrule
+    $0$ & $0$ & $10$ & $-6$ \\
+    $1$ & $1.5$ & $3.25$ & $-3$ \\
+    $2$ & $2.25$ & $1.5625$ & $-1.5$ \\
+    $3$ & $2.625$ & $1.1406$ & $-0.75$ \\
+    $4$ & $2.8125$ & $1.0352$ & $-0.375$ \\
+    $5$ & $2.9063$ & $1.0088$ & $-0.1875$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+导数在每一步都为负，意味着 $f$ 向右递减，因此每步都向右移。随着 $x_k$
+靠近 $3$，导数缩小，步长也随之缩小。达到 $|f'(x_k)| < 10^{-6}$ 需要 $23$
+步。
+
+\subsection{选择步长}
+\label{sec:ch02-step-size}
+
+步长是梯度下降要求我们选择的唯一一个数，而它关系重大。用一般的 $\eta$
+重复上面的计算给出
+\[
+  x_{k+1} - 3 = (1 - 2\eta)(x_k - 3),
+\]
+因此每一步把到极小值的距离乘以 $r = 1 - 2\eta$。四种行为随之而来
+（\Cref{fig:ch02-step-sizes}(c)）：
+\begin{itemize}
+  \item \emph{过小}（$\eta = 0.05$，$r = 0.9$）：稳步但缓慢。$20$ 步后
+    $x \approx 2.64$。
+  \item \emph{恰当}（$\eta = 0.25$，$r = 0.5$）：快速、稳定的收敛。
+  \item \emph{偏大}（$\eta = 0.9$，$r = -0.8$）：每一步冲过极小值落到另一
+    侧，但更近一点。迭代值之字形向内收敛
+    （\Cref{fig:ch02-step-sizes}(b)）。
+  \item \emph{过大}（$\eta = 1.05$，$r = -1.1$）：每一步冲过的幅度超过其
+    所得，迭代值飞向无穷。梯度下降\emph{发散}。
+\end{itemize}
+这里梯度下降恰好当 $|1 - 2\eta| < 1$，即 $0 < \eta < 1$ 时收敛。更陡的函
+数需要更小的步长：对 $f(x) = c\,(x - 3)^2$ 因子为 $1 - 2c\eta$，因此安全
+范围收缩到 $\eta < 1/c$。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \pgfplotsset{
+      par/.style={
+        width=0.44\textwidth, height=0.34\textwidth,
+        axis lines=middle, axis on top,
+        xmin=-0.6, xmax=6.4, ymin=0, ymax=11.5,
+        xtick={3}, ytick={1,5,10},
+        xlabel={$x$}, x label style={anchor=west},
+        title style={yshift=1.5ex},
+        tick label style={font=\footnotesize},
+        yticklabel style={fill=white, inner sep=1pt},
+      },
+      path/.style={thick, orange!85!black, mark=*, mark size=1.6pt},
+    }
+    \begin{axis}[par, name=good, title={(a) $\eta = 0.25$}]
+      \addplot[very thick, blue!60!black, domain=-0.5:6.3, samples=80]
+        {(x-3)^2 + 1};
+      \addplot[path] coordinates {(0,10) (1.5,3.25) (2.25,1.5625)
+        (2.625,1.1406) (2.8125,1.0352) (2.9062,1.0088)};
+      \node[anchor=west, font=\footnotesize] at (axis cs:0.1,10) {$x_0$};
+    \end{axis}
+    \begin{axis}[par, name=big, at={(good.east)}, anchor=west, xshift=1.2cm,
+        title={(b) $\eta = 0.9$}]
+      \addplot[very thick, blue!60!black, domain=-0.5:6.3, samples=80]
+        {(x-3)^2 + 1};
+      \addplot[path] coordinates {(0,10) (5.4,6.76) (1.08,4.6864)
+        (4.536,3.3593) (1.7712,2.5099) (3.983,1.9664)};
+      \node[anchor=west, font=\footnotesize] at (axis cs:0.1,10) {$x_0$};
+    \end{axis}
+    \begin{axis}[
+      at={(good.south west)}, anchor=north west, yshift=-1.4cm,
+      width=0.94\textwidth, height=0.36\textwidth,
+      axis lines=left, xmin=0, xmax=12.5, ymin=-7, ymax=12,
+      xtick={0,2,...,12}, ytick={-5,0,5,10},
+      xlabel={步 $k$}, ylabel={$x_k$},
+      tick label style={font=\footnotesize},
+      title={(c) 四种步长下的 $x_k$},
+      title style={yshift=0.5ex},
+      legend style={at={(1.02,0.5)}, anchor=west, draw=none,
+        font=\footnotesize},
+      legend cell align=left,
+    ]
+      \addplot[dashed, gray, domain=0:12.5, forget plot] {3};
+      \addplot[thick, gray!70!black, mark=*, mark size=1.2pt] coordinates {
+        (0,0) (1,0.3) (2,0.57) (3,0.813) (4,1.0317) (5,1.2285) (6,1.4057)
+        (7,1.5651) (8,1.7086) (9,1.8377) (10,1.954) (11,2.0586) (12,2.1527)};
+      \addlegendentry{$\eta = 0.05$（慢）}
+      \addplot[thick, blue!60!black, mark=*, mark size=1.2pt] coordinates {
+        (0,0) (1,1.5) (2,2.25) (3,2.625) (4,2.8125) (5,2.9062) (6,2.9531)
+        (7,2.9766) (8,2.9883) (9,2.9941) (10,2.9971) (11,2.9985) (12,2.9993)};
+      \addlegendentry{$\eta = 0.25$（好）}
+      \addplot[thick, orange!85!black, mark=*, mark size=1.2pt] coordinates {
+        (0,0) (1,5.4) (2,1.08) (3,4.536) (4,1.7712) (5,3.983) (6,2.2136)
+        (7,3.6291) (8,2.4967) (9,3.4027) (10,2.6779) (11,3.2577) (12,2.7938)};
+      \addlegendentry{$\eta = 0.9$（振荡）}
+      \addplot[thick, red!70!black, mark=*, mark size=1.2pt] coordinates {
+        (0,0) (1,6.3) (2,-0.63) (3,6.993) (4,-1.3923) (5,7.8315) (6,-2.3147)
+        (7,8.8462) (8,-3.4308) (9,10.0738) (10,-4.7812) (11,11.5594)
+        (12,-6.4153)};
+      \addlegendentry{$\eta = 1.05$（发散）}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{从 $x_0 = 0$ 出发对 $f(x) = (x - 3)^2 + 1$ 做梯度下降。(a) 取
+    $\eta = 0.25$，迭代值（橙色）滑向 $x = 3$ 处的极小值。(b) 取
+    $\eta = 0.9$，每一步冲过到另一侧，但迭代值仍在逼近。(c) 四种步长下的
+    迭代值 $x_k$；虚线是极小化点 $x = 3$。}
+  \label{fig:ch02-step-sizes}
+\end{figure}
+
+实践中我们无法计算安全范围，因为我们不知道损失处处有多陡。通常的做法是
+试彼此相差十倍的步长，如 $10^{-1}$、$10^{-2}$ 与 $10^{-3}$，并观察 $f$
+的值：若它上升或变成 \texttt{nan}，步长太大；若它下降得很慢，步长太小。
+
+\subsection{多变量梯度下降}
+\label{sec:ch02-gd-multi}
+
+变量增多时算法本身没有变化，但出现了一个新困难。取
+$f(x_1, x_2) = x_1^2 + 3x_2^2$，梯度为 $(2x_1, 6x_2)$，极小值在原点。更新
+分别作用于每个坐标：
+\[
+  x_1 \leftarrow (1 - 2\eta)\, x_1, \qquad
+  x_2 \leftarrow (1 - 6\eta)\, x_2 .
+\]
+每个坐标有自己的因子，仿佛我们在以同一个共享步长运行两个单变量问题。两
+者都收敛仅当 $|1 - 2\eta| < 1$ 且 $|1 - 6\eta| < 1$，这要求 $\eta < 1/3$。
+最陡的方向给步长设限，而最平坦的方向随后决定我们收敛得多慢。
+
+\Cref{fig:ch02-gd-paths} 展示了从 $(-2.5, 1.2)$ 出发的两次运行。取
+$\eta = 0.1$ 时因子为 $0.8$ 与 $0.4$：$x_2$ 迅速坍缩，路径随后沿平坦的
+$x_1$ 方向缓慢爬行。取 $\eta = 0.25$ 时因子为 $0.5$ 与 $-0.5$：两个坐标每
+步都减半，但 $x_2$ 每次都变号，路径之字形地穿过谷。在 $\eta = 0.35$——
+对单独的 $x_1$ 而言是不错的步长——$x_2$ 因子为 $-1.1$，迭代发散。当损失
+在某些方向远比另一些方向陡时，普通梯度下降被迫陷入这种权衡。实践中使用
+的优化器——动量与 Adam~\cite{kingma2015adam}——正是为摆脱它而设计的。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \pgfplotsset{
+      lvl/.style={
+        width=0.48\textwidth,
+        axis lines=middle, axis on top, axis equal image,
+        xmin=-3.4, xmax=3.4, ymin=-2.1, ymax=2.1,
+        xlabel={$x_1$}, ylabel={$x_2$},
+        x label style={anchor=west}, y label style={anchor=south},
+        xtick={-2,2}, ytick={-1,1},
+        title style={yshift=1.5ex},
+        tick label style={font=\footnotesize},
+      },
+    }
+    \begin{axis}[lvl, name=slow, title={(a) $\eta = 0.1$}]
+      \draw[gray!60] (axis cs:0,0) ellipse [x radius=1, y radius=0.577];
+      \draw[gray!60] (axis cs:0,0) ellipse [x radius=1.732, y radius=1];
+      \draw[gray!60] (axis cs:0,0) ellipse [x radius=2.449, y radius=1.414];
+      \draw[gray!60] (axis cs:0,0) ellipse [x radius=3.162, y radius=1.826];
+      \addplot[thick, blue!60!black, mark=*, mark size=1.4pt]
+        coordinates {(-2.5,1.2) (-2,0.48) (-1.6,0.192) (-1.28,0.0768)
+          (-1.024,0.0307) (-0.8192,0.0123) (-0.6554,0.0049)
+          (-0.5243,0.002) (-0.4194,0.0008) (-0.3355,0.0003)
+          (-0.2684,0.0001) (-0.2147,0.0001)};
+      \fill[red!70!black] (axis cs:0,0) circle (1.8pt);
+    \end{axis}
+    \begin{axis}[lvl, at={(slow.east)}, anchor=west, xshift=1cm,
+        title={(b) $\eta = 0.25$}]
+      \draw[gray!60] (axis cs:0,0) ellipse [x radius=1, y radius=0.577];
+      \draw[gray!60] (axis cs:0,0) ellipse [x radius=1.732, y radius=1];
+      \draw[gray!60] (axis cs:0,0) ellipse [x radius=2.449, y radius=1.414];
+      \draw[gray!60] (axis cs:0,0) ellipse [x radius=3.162, y radius=1.826];
+      \addplot[thick, blue!60!black, mark=*, mark size=1.4pt]
+        coordinates {(-2.5,1.2) (-1.25,-0.6) (-0.625,0.3) (-0.3125,-0.15)
+          (-0.15625,0.075) (-0.078125,-0.0375) (-0.0390625,0.01875)};
+      \fill[red!70!black] (axis cs:0,0) circle (1.8pt);
+    \end{axis}
+  \end{tikzpicture}
+  \caption{从 $(-2.5, 1.2)$ 出发对 $f(x_1, x_2) = x_1^2 + 3x_2^2$ 做梯度
+    下降，画在其等高线上。(a) 小步长立即稳定陡的 $x_2$ 方向，随后沿平坦
+    的 $x_1$ 方向缓慢爬行。(b) 较大的步长收敛更快，但之字形穿过陡方向。
+    极小值以红色标出。}
+  \label{fig:ch02-gd-paths}
+\end{figure}
+
+\subsection{梯度下降找到的是什么}
+\label{sec:ch02-gd-finds}
+
+梯度下降停在梯度为零处。这样的点称为\emph{驻点}（stationary point），有
+三种。
+\begin{itemize}
+  \item \emph{极小值}，即我们想要的。
+  \item \emph{极大值}。梯度下降几乎从不在这里停：附近每个点都更低，因此
+    离开顶部的任何一步都在下坡。
+  \item \emph{鞍点}（saddle point），在那里 $f$ 沿某些方向向上弯、另一些
+    方向向下弯。对 $f(x_1, x_2) = x_1^2 - x_2^2$，原点沿 $x_1$ 是极小值、
+    沿 $x_2$ 是极大值。从 $(1, 0)$ 出发，梯度下降从不移动 $x_2$，收敛到鞍
+    点。从 $(1, 10^{-6})$ 出发，微小的 $x_2$ 每一步增长 $1 + 2\eta$ 倍，迭
+    代值向下坡逃逸。
+\end{itemize}
+因此鞍点不稳定，一点噪声就足以离开它们。局部极小值则不然：正如
+\Cref{sec:ch01-local-global} 所示，非凸函数可能把梯度下降困在一个不是最
+低的谷里，而它到达哪个谷取决于起点。
+
+对凸函数这些问题都不会出现。凸可微函数没有可停的极大值或鞍点，且由
+\Cref{thm:ch01-local-global}，其局部极小值都是全局的。对凸可微函数，每
+个驻点都是全局极小化点。在适当的光滑性条件与恰当的步长下，梯度下降收敛
+到全局极小值。
+
+\subsection{代码实现：最小化函数}
+\label{sec:ch02-gd-code}
+
+\Cref{sec:ch02-gd-algorithm} 的算法用几行就能写完。该函数把梯度当作
+Python 函数传入，因此同一段代码可以最小化任何我们能写出其梯度的可微
+$f$：
+
+\begin{lstlisting}
+import numpy as np
+
+def gradient_descent(grad, x0, lr, tol=1e-6, max_iters=10_000):
+    x = np.array(x0, dtype=float)
+    for k in range(max_iters):
+        g = grad(x)
+        if np.linalg.norm(g) < tol:     # 足够平坦：完成
+            return x, k
+        x = x - lr * g                  # 沿下坡走一步
+    return x, max_iters
+\end{lstlisting}
+
+\paragraph{单变量。}
+\Cref{sec:ch02-gd-example} 的例子复现了那里找到的 $23$ 步：
+
+\begin{lstlisting}
+grad = lambda x: 2 * (x - 3)            # f(x) = (x - 3)^2 + 1
+gradient_descent(grad, [0.0], lr=0.25)  # x = 2.9999996, 23 步之后
+\end{lstlisting}
+
+\paragraph{比较步长。}
+设 \texttt{tol=0} 关闭停止测试，循环恰好运行 \texttt{max\_iters} 步。
+$20$ 步后，\Cref{sec:ch02-step-size} 的四种步长给出：
+
+\begin{lstlisting}
+for lr in [0.05, 0.25, 0.9, 1.05]:
+    x, _ = gradient_descent(grad, [0.0], lr, tol=0, max_iters=20)
+    print(lr, x)
+# 0.05  [2.635]       过小：仍远离 3
+# 0.25  [2.999997]    好
+# 0.9   [2.965]       振荡，但在逼近
+# 1.05  [-17.18]      发散
+\end{lstlisting}
+
+\paragraph{两个变量。}
+在 \Cref{sec:ch02-gd-multi} 的碗 $x_1^2 + 3x_2^2$ 上，步长必须保持在
+$1/3$ 以下：
+
+\begin{lstlisting}
+grad = lambda x: np.array([2 * x[0], 6 * x[1]])
+
+gradient_descent(grad, [-2.5, 1.2], lr=0.1)    # 70 步后约为 [0, 0]
+gradient_descent(grad, [-2.5, 1.2], lr=0.25)   # 24 步后约为 [0, 0]
+gradient_descent(grad, [-2.5, 1.2], lr=0.35, max_iters=50)
+                                               # x2 = 140.9：已发散
+\end{lstlisting}
+
+\paragraph{一个狭窄、弯曲的谷。}
+真实的损失函数很少是整齐的碗。一个标准测试是\emph{Rosenbrock 函数}，此处
+的形式为
+\[
+  f(x_1, x_2) = (1 - x_1)^2 + 10\,(x_2 - x_1^2)^2 ,
+\]
+其极小值 $f = 0$ 位于 $(1, 1)$，在一个陡壁弯曲谷的底部。它的梯度由
+\Cref{sec:ch02-rules} 的法则推出：
+
+\begin{lstlisting}
+def rosenbrock_grad(x):
+    dx1 = -2 * (1 - x[0]) - 40 * x[0] * (x[1] - x[0]**2)
+    dx2 = 20 * (x[1] - x[0]**2)
+    return np.array([dx1, dx2])
+
+gradient_descent(rosenbrock_grad, [-1.0, 1.0], lr=0.01)
+# 3241 步后约为 [1, 1]
+\end{lstlisting}
+
+碗用了 $24$ 步；这个谷用了 $3000$ 多步。陡壁迫使步长变小，而用这个步长
+，沿缓坡谷底的进展很慢。这是 \Cref{sec:ch02-gd-multi} 的多变量权衡的更
+难形式，也是训练神经网络时的日常情形。
+
+\begin{aibox}
+  训练神经网络就是在其损失上做梯度下降，但有两点不同。梯度由反向传播计
+  算而非手写，且它由一小批随机训练样本估计而来，而非整个数据集，这使每
+  一步便宜但嘈杂。这种\emph{随机梯度下降}及其改进——动量与 Adam——是实践
+  中使用的优化器；它们的细节属于机器学习而非本书。学习率仍是最需要调校
+  的设置之一，原因恰如 \Cref{fig:ch02-step-sizes} 所示。
+\end{aibox}
+
+\section{总结}
+\label{sec:ch02-summary}
+
+\begin{itemize}
+  \item \emph{导数} $f'(x) = \lim_{h \to 0} \bigl(f(x + h) - f(x)\bigr)/h$
+    是图象在 $x$ 处的斜率。在 $x$ 附近，可微函数近似为一条直线：
+    $f(x + h) \approx f(x) + f'(x)\, h$。
+  \item 导数由一张基本函数短表以及和、积、商、链式法则计算。sigmoid 满足
+    $\sigma' = \sigma(1 - \sigma)$，它至多为 $\tfrac14$，且对大输入近乎为
+    零。
+  \item 导数在角处失效，如 ReLU 在 $0$ 处；也在跳跃处失效，如符号函数。框
+    架在角处选一个值；跳跃或平坦函数给梯度下降提供不了任何可循之路。
+  \item \emph{偏导数} $\partial f / \partial x_i$ 让一个输入变化、固定其余
+    。\emph{梯度} $\nabla f$ 把它们全部收集起来，每个输入一个分量，指向最
+    陡上升方向，垂直于等高线。
+  \item 中心差分 $\bigl(f(x + h) - f(x - h)\bigr)/(2h)$ 无需微积分即可近似
+    导数；把它与公式比较就是\emph{梯度检查}。
+  \item \emph{梯度下降}通过重复 $\vect{x} \leftarrow \vect{x} - \eta
+    \nabla f(\vect{x})$ 直到梯度近乎为零来最小化 $f$。每个小步把 $f$ 降低
+    约 $\eta \|\nabla f\|^2$。
+  \item 步长 $\eta$ 决定一切：过小则慢，过大则振荡或发散。有多个变量时，
+    最陡方向限制 $\eta$，最平坦方向限制速度。
+  \item 梯度下降停在驻点。它容易逃出极大值与鞍点，但可能被困在局部极小值
+    ；对凸函数，它到达全局极小值。
+\end{itemize}

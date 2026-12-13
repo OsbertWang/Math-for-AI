@@ -1,0 +1,1491 @@
+\chapter{概率基础}
+\label{chap:ch05}
+
+% 本章目标：为不确定性（随机变量、它们的分布以及它们如何组合）
+% 提供一种精确的语言，从而能够把模型的输出、损失和采样都读作
+% 概率陈述。
+
+到目前为止，我们讨论的每个模型都是一个确定性的函数：同样的输入给出
+同样的输出。然而，模型要处理的大部分东西都是不确定的。一张图片的标签
+在有人核验之前是未知的，一个句子的下一个词可能是成千上万个词中的任何
+一个，而训练样本本身就是从一个远为广阔的世界里随机抽取出来的。一个
+分类器并不会真正回答``是猫''；它的 softmax 回答的是``是猫的概率为
+$0.61$，是狗的概率为 $0.22$，\dots''。本章构建的正是用来表述这类陈述的
+语言。我们从最基本的对象——随机变量——开始，并介绍随机变量分布其概率的
+两种方式：散布在离散的取值上，或者散布在一个连续区间上。
+
+\section{离散与连续随机变量}
+\label{sec:ch05-rv}
+
+\subsection{结果、事件与随机变量}
+\label{sec:ch05-rv-def}
+
+概率始于一个结果无法预测的试验：掷一次骰子、随机抽取一个训练样本、
+从一个语言模型中采样下一个 token。所有可能结果的集合称为
+\emph{样本空间}，记作 $\Omega$。对于掷一次骰子，$\Omega = \{1, 2, 3, 4, 5,
+6\}$。对于掷两次骰子，它就是 $36$ 个有序对 $(1, 1), (1, 2), \dots, (6, 6)$
+所构成的集合。
+
+一个\emph{事件}是若干结果组成的集合，例如``第一颗骰子掷出偶数''或
+``两颗骰子的点数之和为 $7$''。一个\emph{概率} $P$ 为每个事件赋予一个
+介于 $0$ 与 $1$ 之间的数，并满足三条规则：
+\begin{itemize}
+  \item 对每个事件 $A$，都有 $P(A) \ge 0$；
+  \item $P(\Omega) = 1$：总有些事情会发生；
+  \item 若事件 $A$ 与 $B$ 不可能同时发生，则
+    $P(A \text{ 或 } B) = P(A) + P(B)$，而且对于任意一组两两互斥的事件
+    序列，这一条同样成立。
+\end{itemize}
+其余的一切都由这三条推出。对于公平的骰子，全部 $36$ 个有序对都等可能，
+因此每个的概率为 $1/36$，而一个事件的概率就是其中所含有序对的个数除以
+$36$。六个有序对 $(1, 6), (2, 5), \dots, (6, 1)$ 的和为 $7$，因此该事件的
+概率为 $6/36 = 1/6$。
+
+结果本身往往不便于直接计算。一个结果可能是一对骰子、一张照片或一个
+句子。我们通常真正关心的是结果所决定的那个\emph{数}：骰子的点数之和、
+某个位置的像素强度、句子的长度。
+
+\begin{definition}[随机变量]
+  \label{def:random-variable}
+  一个\emph{随机变量}是一个函数 $X\colon \Omega \to \R$，它为试验的每个
+  结果 $\omega$ 赋予一个实数 $X(\omega)$。
+\end{definition}
+
+尽管名字里有``随机''二字，随机变量既不随机也不是变量：它只是一个以
+样本空间为定义域的普通函数。随机性在于哪一个结果会发生。一旦试验完成、
+$\omega$ 已知，值 $X(\omega)$ 就是确定的。而在那之前，我们只能说每个值
+的可能性有多大。
+
+我们用大写字母 $X$、$Y$、$S$ 表示随机变量，用小写字母 $x$、$y$、$s$ 表示
+它们所取的值。关于 $X$ 的陈述是事件的简写。对于两颗骰子的点数之和 $S$，
+\[
+  \{S = 7\} = \{\omega \in \Omega : S(\omega) = 7\}
+  = \{(1, 6), (2, 5), (3, 4), (4, 3), (5, 2), (6, 1)\},
+\]
+所以 $P(S = 7) = 1/6$。类似地，$\{S \le 3\}$ 是事件
+$\{(1, 1), (1, 2), (2, 1)\}$，概率为 $3/36$。
+
+对随机变量如何在实数轴上分布其概率的完整描述就是它的\emph{分布}。一旦
+我们得到了分布，通常就可以完全忘掉样本空间，直接与分布打交道。如何把
+一个分布写下来，取决于随机变量能取哪些值，主要有两种情形：
+\begin{itemize}
+  \item \emph{离散}随机变量的取值来自一个有限或可数集合，例如 $\{0, 1\}$、
+    $\{2, 3, \dots, 12\}$，或语言模型的词表下标 $\{0, 1, \dots, V - 1\}$。
+    我们可以把每个取值及其概率一一列出。
+  \item \emph{连续}随机变量的取值来自一个连续区间，例如某个区间或整个
+    $\R$：一个等待时间、一个温度、一个刚初始化的网络中的权重。每个单独的
+    取值的概率都是 $0$，概率要由\emph{密度}来描述。
+\end{itemize}
+
+\subsection{离散随机变量}
+\label{sec:ch05-discrete}
+
+一个离散随机变量通过列出它的可能取值以及每个取值出现的可能性来描述。
+
+\begin{definition}[概率质量函数]
+  \label{def:pmf}
+  离散随机变量 $X$ 的\emph{概率质量函数}（PMF）是
+  \[
+    p_X(x) = P(X = x).
+  \]
+  它对每个 $x$ 都满足 $p_X(x) \ge 0$，并且
+  \[
+    \sum_x p_X(x) = 1 ,
+  \]
+  其中求和遍历 $X$ 所能取的所有值。
+\end{definition}
+
+这两个条件直接来自概率的规则。对于不同的 $x$，事件 $\{X = x\}$ 不可能
+同时发生，而它们合起来覆盖了所有结果，所以它们的概率之和等于
+$P(\Omega) = 1$。于是任一取值集合 $A$ 的概率就是一个求和，
+\[
+  P(X \in A) = \sum_{x \in A} p_X(x) .
+\]
+
+\begin{example}
+  \label{ex:ch05-dice}
+  设 $S$ 为两颗公平骰子的点数之和。像我们为 $S = 7$ 所做的那样，数出
+  得到每个和值的有序对个数，可得
+  \[
+    p_S(s) = \frac{6 - |s - 7|}{36}, \qquad s = 2, 3, \dots, 12 .
+  \]
+  这些值从 $p_S(2) = 1/36$ 上升到 $p_S(7) = 6/36$，再回落到 $p_S(12) =
+  1/36$，它们的和为 $(1 + 2 + 3 + 4 + 5 + 6 + 5 + 4 + 3 + 2 + 1)/36 = 1$。
+  点数之和至多为 $4$ 的概率是 $p_S(2) + p_S(3) + p_S(4) = 6/36 = 1/6$。
+\end{example}
+
+\Cref{fig:ch05-dice-pmf} 把这个 PMF 画成了柱状图。每根柱子的高度是一个
+概率，而所有高度之和为 $1$。PMF 就是整个分布：它能回答仅涉及 $S$ 的
+每一个问题。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      ybar, bar width=12pt, bar shift=0pt, width=0.75\textwidth, height=0.32\textwidth,
+      ymin=0, ymax=0.2, xmin=1.3, xmax=12.7,
+      xtick={2,...,12}, xlabel={$s$}, ylabel={$p_S(s)$},
+      ytick={0, 0.05, 0.1, 0.15}, yticklabel style={
+        /pgf/number format/fixed, /pgf/number format/precision=2},
+      axis lines*=left,
+    ]
+      \addplot[fill=blue!35, draw=blue!60!black] coordinates {
+        (2,0.0278) (3,0.0556) (4,0.0833) (5,0.1111) (6,0.1389)
+        (7,0.1667) (8,0.1389) (9,0.1111) (10,0.0833) (11,0.0556)
+        (12,0.0278)};
+      \addplot[fill=accent!60, draw=accent] coordinates {
+        (2,0.0278) (3,0.0556) (4,0.0833)};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{两颗公平骰子点数之和 $S$ 的概率质量函数。每根柱子是一个取值的
+    概率，所有柱子之和为 $1$。事件 $S \le 4$（红色）的概率等于其柱子的
+    总高度，即 $6/36$。}
+  \label{fig:ch05-dice-pmf}
+\end{figure}
+
+机器学习中会不断出现两种简单的离散分布。
+
+\paragraph{伯努利分布。}
+一个以概率 $\theta$ 取值 $1$、以概率 $1 - \theta$ 取值 $0$ 的随机变量是
+一个\emph{伯努利}随机变量。它的 PMF 为 $p(1) = \theta$、$p(0) = 1 -
+\theta$，可以写成一行：
+\[
+  p(x) = \theta^x (1 - \theta)^{1 - x}, \qquad x \in \{0, 1\}.
+\]
+它刻画任何``是或否''的结果：一次抛硬币、一封邮件是否是垃圾邮件、一个
+神经元是否被 dropout~\cite{srivastava2014dropout} 保留。逻辑回归
+（\Cref{sec:ch01-ai-functions}）预测的正是标签这个伯努利随机变量的参数
+$\theta = \sigma(\vect{w}^\top\vect{x} + b)$。
+
+\paragraph{分类分布。}
+一个以概率 $p_1, \dots, p_K$ 取 $K$ 个值 $1, 2, \dots, K$ 之一的随机变量
+是\emph{分类}（categorical）的。其 PMF 是向量 $\vect{p} = (p_1, \dots,
+p_K)$，而 \Cref{def:pmf} 的两个条件恰说明 $\vect{p}$ 位于
+\Cref{sec:ch01-ai-functions} 的概率单纯形 $\Delta_K$ 之中。一颗公平骰子
+就是 $K = 6$ 且每个 $p_k = 1/6$ 的分类分布。一个 $K$ 类分类器在各类上输出
+一个分类分布，而一个语言模型在每一步都在其词表上输出一个分类分布。
+\Cref{fig:ch01-softmax} 中的 softmax 正是一台把任意分数变成合法 PMF 的
+机器。
+
+\subsection{连续随机变量}
+\label{sec:ch05-continuous}
+
+现在假设 $X$ 是从区间 $[0, 2]$ 中均匀随机选取的一个数，例如由随机数
+生成器产生。那么 $P(X = 1)$ 是多少？$[0, 2]$ 中有无穷多个值，且全都等
+可能。若每个值都有相同的正概率 $c$，则其中任意 $n$ 个值合起来的概率就是
+$nc$，一旦 $n > 1/c$ 就会超过 $1$。所以对每个单独的 $x$ 都有 $P(X = x) =
+0$，PMF 对我们毫无用处。
+
+另一方面，区间却有合理的概率。由于 $X$ 是均匀的，落入某个子区间的机会与
+该区间的长度成正比：$P(0.5 \le X \le 1) = 0.5/2 = 1/4$，一般而言，对 $0
+\le a \le b \le 2$ 有 $P(a \le X \le b) = (b - a)/2$。我们可以把它写成
+$[0, 2]$ 上常数函数 $f(x) = 1/2$ 之下的面积：
+\[
+  P(a \le X \le b) = \int_a^b \tfrac12 \, dx = \frac{b - a}{2} .
+\]
+对于连续随机变量，概率就是曲线之下的面积。
+
+\begin{definition}[概率密度函数]
+  \label{def:pdf}
+  若存在一个函数 $f_X\colon \R \to \R$，即它的\emph{概率密度函数}（PDF），
+  使得对所有的 $a \le b$ 都有
+  \[
+    P(a \le X \le b) = \int_a^b f_X(x)\, dx ,
+  \]
+  则称随机变量 $X$ 是\emph{连续}的。密度对每个 $x$ 都满足 $f_X(x) \ge 0$，
+  并且
+  \[
+    \int_{-\infty}^{\infty} f_X(x)\, dx = 1 .
+  \]
+\end{definition}
+
+这两个条件与 PMF 的条件相对照，只是把求和换成了积分。由于单个点没有
+宽度，$P(X = a) = \int_a^a f_X(x)\,dx = 0$，因此区间端点是否包含并无区别：
+$P(a \le X \le b) = P(a < X < b)$。
+
+值 $f_X(x)$ \emph{不是}概率。它是单位长度上的概率。对于很小的宽度
+$\Delta x$，
+\[
+  P(x \le X \le x + \Delta x) \approx f_X(x)\, \Delta x ,
+\]
+所以密度高意味着 $x$ 附近的值比密度低的地方更可能出现。由于它是一种
+``速率''，密度可以大于 $1$；受到限制的只是它的总面积。
+
+\begin{example}
+  \label{ex:ch05-exponential}
+  下一个请求到达服务器所需的时间 $T$（以秒计）通常由速率为 $\lambda > 0$
+  的\emph{指数}密度来刻画：
+  \[
+    f_T(t) =
+    \begin{cases}
+      \lambda e^{-\lambda t} & t \ge 0, \\
+      0 & t < 0 .
+    \end{cases}
+  \]
+  取 $\lambda = 2$，即请求平均每秒到达两次。总面积为
+  $\int_0^\infty 2e^{-2t}\,dt = \bigl[-e^{-2t} \bigr]_0^\infty = 1$，
+  符合要求。等待时间介于半秒与一秒之间的概率为
+  \[
+    P(0.5 \le T \le 1) = \int_{0.5}^{1} 2e^{-2t}\, dt
+    = e^{-1} - e^{-2} \approx 0.233 .
+  \]
+  在 $t = 0$ 处密度为 $f_T(0) = 2$，大于 $1$，但这没有任何问题：区间
+  $[0, 0.01]$ 的概率约为 $2 \times 0.01 = 0.02$。
+\end{example}
+
+\Cref{fig:ch05-pdf} 画出了这两种密度。一个区间的概率就是其上方被涂色的
+面积，而每条曲线之下的总面积都是 $1$。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      name=unif, width=0.47\textwidth, height=0.36\textwidth,
+      xmin=-0.5, xmax=2.5, ymin=0, ymax=2.2,
+      xtick={0, 0.5, 1, 2}, ytick={0, 0.5, 1, 2},
+      xlabel={$x$}, ylabel={$f_X(x)$}, axis lines*=left,
+      title={\small $[0, 2]$ 上的均匀分布},
+    ]
+      \addplot[fill=accent!40, draw=none] coordinates
+        {(0.5,0) (0.5,0.5) (1,0.5) (1,0)} -- cycle;
+      \addplot[very thick, blue!60!black] coordinates
+        {(-0.5,0) (0,0)};
+      \addplot[very thick, blue!60!black] coordinates
+        {(0,0.5) (2,0.5)};
+      \addplot[very thick, blue!60!black] coordinates
+        {(2,0) (2.5,0)};
+      \node[font=\small] at (axis cs:0.75,0.8) {$\tfrac14$};
+    \end{axis}
+    \begin{axis}[
+      at={(unif.east)}, anchor=west, xshift=0.07\textwidth,
+      width=0.47\textwidth, height=0.36\textwidth,
+      xmin=-0.5, xmax=2.5, ymin=0, ymax=2.2,
+      xtick={0, 0.5, 1, 2}, ytick={0, 0.5, 1, 2},
+      xlabel={$t$}, ylabel={$f_T(t)$}, axis lines*=left,
+      title={\small 指数分布，$\lambda = 2$},
+    ]
+      \addplot[fill=accent!40, draw=none, domain=0.5:1, samples=40]
+        {2*exp(-2*x)} \closedcycle;
+      \addplot[very thick, blue!60!black] coordinates
+        {(-0.5,0) (0,0)};
+      \addplot[very thick, blue!60!black, domain=0:2.5, samples=100]
+        {2*exp(-2*x)};
+      \node[font=\small] at (axis cs:1.15,0.65) {$0.233$};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{两个概率密度函数。左：$[0, 2]$ 上的均匀密度，涂色部分为 $P(0.5
+    \le X \le 1) = 1/4$。右：速率为 $2$ 的指数密度，涂色部分为 $P(0.5 \le
+    T \le 1) \approx 0.233$。概率就是面积，而指数密度从 $2$ 开始，高于
+    $1$。}
+  \label{fig:ch05-pdf}
+\end{figure}
+
+\begin{note}
+  本书沿用机器学习中的通行约定：当上下文能清楚表明所指时，无论是 PMF 还是
+  PDF 都写作 $p(x)$。其规则相同，只是把求和与积分互换：PMF 之和为 $1$，直接
+  给出概率；PDF 积分为 $1$，只有通过面积才给出概率。
+\end{note}
+
+\subsection{累积分布函数}
+\label{sec:ch05-cdf}
+
+PMF 与 PDF 是不同种类的对象，一个是概率的列表，另一个是一种速率。然而
+有一个函数能同时描述这两类随机变量。
+
+\begin{definition}[累积分布函数]
+  \label{def:cdf}
+  随机变量 $X$ 的\emph{累积分布函数}（CDF）是
+  \[
+    F_X(x) = P(X \le x), \qquad x \in \R .
+  \]
+\end{definition}
+
+CDF 从左侧累积概率。对于离散随机变量，它把 PMF 加起来，$F_X(x) =
+\sum_{x' \le x} p_X(x')$；对于连续随机变量，它对密度积分，
+\[
+  F_X(x) = \int_{-\infty}^{x} f_X(t)\, dt .
+\]
+对于两颗骰子的点数之和，$F_S(4) = 6/36$，即 \Cref{fig:ch05-dice-pmf} 中的
+红色柱子。对于指数等待时间，当 $t \ge 0$ 时 $F_T(t) = \int_0^t
+2e^{-2u}\,du = 1 - e^{-2t}$。
+
+无论随机变量属于哪一类，每个 CDF 都具有同样的三条性质：
+\begin{itemize}
+  \item 它是非减的，因为把 $x$ 右移只会给事件 $\{X \le x\}$ 增加结果；
+  \item 它从 $0$ 上升到 $1$：当 $x \to -\infty$ 时 $F_X(x) \to 0$，当
+    $x \to \infty$ 时 $F_X(x) \to 1$；
+  \item 它通过做差给出任一区间的概率，
+    \[
+      P(a < X \le b) = F_X(b) - F_X(a) .
+    \]
+\end{itemize}
+例如，$P(0.5 < T \le 1) = F_T(1) - F_T(0.5) = (1 - e^{-2}) - (1 - e^{-1})
+\approx 0.233$，与 \Cref{ex:ch05-exponential} 一致，且不再需要计算任何
+积分。
+
+\Cref{fig:ch05-cdf} 把这两类并排展示。离散的 CDF 是阶梯状的：在可能取值
+之间保持平坦，并在每个取值 $x$ 处恰好跳跃 $p_X(x)$。连续的 CDF 没有跳跃，
+因为没有单个取值承载任何概率。密度高的地方，CDF 上升得陡。事实上，由微
+积分基本定理，密度就是 CDF 的斜率，
+\[
+  f_X(x) = F_X'(x) ,
+\]
+在 $f_X$ 连续的每个 $x$ 处都成立。这与 \Cref{sec:ch02-slope} 中的导数相同：
+密度衡量的是概率随 $x$ 增长而累积的快慢。对于指数分布，$\frac{d}{dt}(1 -
+e^{-2t}) = 2e^{-2t}$，正是 $f_T$。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      name=dcdf, width=0.47\textwidth, height=0.36\textwidth,
+      xmin=0.5, xmax=13.5, ymin=0, ymax=1.1,
+      xtick={2,4,...,12}, ytick={0, 0.5, 1},
+      xlabel={$s$}, ylabel={$F_S(s)$}, axis lines*=left,
+      title={\small 两颗骰子点数之和},
+    ]
+      \addplot[very thick, blue!60!black, const plot, jump mark left,
+        mark=*, mark size=1.2pt] coordinates {
+        (0.5,0) (2,0.0278) (3,0.0833) (4,0.1667) (5,0.2778) (6,0.4167)
+        (7,0.5833) (8,0.7222) (9,0.8333) (10,0.9167) (11,0.9722)
+        (12,1) (13.5,1)};
+    \end{axis}
+    \begin{axis}[
+      at={(dcdf.east)}, anchor=west, xshift=0.07\textwidth,
+      width=0.47\textwidth, height=0.36\textwidth,
+      xmin=-0.5, xmax=2.5, ymin=0, ymax=1.1,
+      xtick={0, 0.5, 1, 2}, ytick={0, 0.5, 1},
+      xlabel={$t$}, ylabel={$F_T(t)$}, axis lines*=left,
+      title={\small 指数分布，$\lambda = 2$},
+    ]
+      \addplot[dashed, gray] coordinates {(-0.5,1) (2.5,1)};
+      \addplot[very thick, blue!60!black] coordinates
+        {(-0.5,0) (0,0)};
+      \addplot[very thick, blue!60!black, domain=0:2.5, samples=100]
+        {1 - exp(-2*x)};
+      \addplot[thick, accent] coordinates {(0.5,0.632) (1,0.632)};
+      \addplot[thick, accent, <->, >=stealth] coordinates
+        {(1,0.632) (1,0.865)};
+      \node[font=\small, anchor=west] at (axis cs:1.05,0.74) {$0.233$};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{累积分布函数。左：两颗骰子点数之和的阶梯状 CDF，在每个取值 $s$
+    处跳跃 $p_S(s)$。右：指数等待时间的光滑 CDF $1 - e^{-2t}$。从 $t = 0.5$
+    到 $t = 1$ 的上升量（红色）就是 $P(0.5 < T \le 1)$，即
+    \Cref{fig:ch05-pdf} 中的涂色面积。}
+  \label{fig:ch05-cdf}
+\end{figure}
+
+\paragraph{用 CDF 采样。}
+CDF 还提供了一种\emph{生成}随机值的方法。计算机能廉价地产生 $[0, 1]$ 上
+的均匀随机数 $U$。要把它们变成 $X$ 的样本，只需对 $x$ 解方程 $F_X(x) = U$，
+也就是令 $X = F_X^{-1}(U)$。这样做之所以有效，是因为 $F_X^{-1}(U) \le x$
+恰好当且仅当 $U \le F_X(x)$，而后者发生的概率为 $F_X(x)$，所以结果具有正确
+的 CDF。对于指数分布，$1 - e^{-2t} = u$ 给出
+\[
+  t = -\tfrac12 \log(1 - u) .
+\]
+对于离散随机变量，同样的想法可以这样描述：把概率 $p_1, \dots, p_K$ 沿
+$[0, 1]$ 首尾相接排开，返回包含 $U$ 的那一段所对应的值。语言模型的下一个
+token 正是这样从它的分类分布中抽取的。像标准化流（normalizing flow）这样
+的生成模型——它也出现在 \Cref{sec:ch03-det-ai} 中——把这一想法推广到许多
+维度：它们学习一个函数，把简单的随机输入变成逼真的样本。
+
+\subsection{人工智能中的随机变量}
+\label{sec:ch05-rv-ai}
+
+两类随机变量在机器学习中无处不在，而且许多模型会同时混用它们。
+\begin{itemize}
+  \item \emph{标签。}类别标签是分类的；是或否的标签是伯努利的。回归目标，
+    例如价格或温度，是连续的。
+  \item \emph{模型输出。}分类器在各类上输出一个 PMF，而不是单一答案。回归
+    模型常被理解为在预测目标之上某个密度的中心，\Cref{chap:ch06} 正是利用
+    这一视角来推导损失函数的。
+  \item \emph{数据。}训练集被视为随机样本。像素强度与传感器读数连续，而
+    单词与 token 离散。
+  \item \emph{训练内部的随机性。}权重通过从连续分布中抽取来初始化，小批量
+    是数据的随机子集，dropout 用独立的伯努利掩码乘以每个激活值。
+  \item \emph{生成。}语言模型从分类分布中采样每个 token，而扩散模型之类的
+    图像模型~\cite{ho2020ddpm} 则从连续随机噪声出发。
+\end{itemize}
+
+\begin{aibox}
+  聊天机器人对同一个提示两次给出不同回答，是因为下一个 token 是一个随机
+  变量。在每一步，模型都在其词表上计算 logits，softmax 把它们变成一个分类
+  PMF，再从这个 PMF 中采样一个 token。\Cref{fig:ch01-softmax} 中的温度在采样
+  前重塑这个 PMF：低温把概率集中到最高 token 上，使输出几乎确定；高温则把
+  它摊平，使输出更多样。把温度设为 $0$ 意味着总是取概率最大的 token，这称为
+  \emph{贪心解码}。
+\end{aibox}
+
+\subsection{代码实践：采样与计算概率}
+\label{sec:ch05-rv-code}
+
+NumPy 生成随机样本，而 \texttt{scipy.stats} 精确地计算 PMF、PDF 与 CDF。
+模拟多次掷两颗骰子并统计点数之和，可以重现 \Cref{ex:ch05-dice} 的 PMF：
+
+\begin{lstlisting}
+import numpy as np
+
+rng = np.random.default_rng(0)
+rolls = rng.integers(1, 7, size=(100_000, 2))  # 每行两颗骰子
+S = rolls.sum(axis=1)
+
+values, counts = np.unique(S, return_counts=True)
+values                # [2 3 4 ... 12]
+counts / len(S)       # [0.027 0.055 0.084 0.111 0.141 0.168 ...]
+np.mean(S == 7)       # 0.168，对比精确值 6/36 = 0.167
+\end{lstlisting}
+
+每个样本频率都接近精确概率，而且随着投掷次数增加，一致性越来越好，这一
+事实称为\emph{大数定律}。
+
+对于连续分布，\texttt{scipy.stats} 直接提供密度与 CDF：
+
+\begin{lstlisting}
+from scipy import stats
+
+T = stats.expon(scale=0.5)    # 速率为 2，故 scale = 1/2
+T.pdf(0)                      # 2.0：密度可以超过 1
+T.cdf(1)                      # 0.865 = 1 - e^{-2}
+T.cdf(1) - T.cdf(0.5)         # 0.233 = P(0.5 < T <= 1)
+
+t = T.rvs(size=100_000, random_state=rng)
+np.mean(t <= 1)               # 0.865
+\end{lstlisting}
+
+\begin{warning}
+  各个库对分布参数的约定并不一致。SciPy 与 NumPy 用 \texttt{scale}（即
+  $1/\lambda$）而非速率 $\lambda$ 来描述指数分布，所以
+  \texttt{stats.expon(scale=2)} 的速率是 $1/2$ 而不是 $2$。在信任某个参数名
+  之前，务必查阅文档，并对结果做合理性检查，例如把样本均值与你的预期进行
+  比较。
+\end{warning}
+
+通过逆 CDF 采样只需要均匀随机数：
+
+\begin{lstlisting}
+u = rng.uniform(size=100_000)
+t = -np.log(1 - u) / 2        # F(t) = 1 - e^{-2t} 的逆
+np.mean(t <= 1)               # 0.865，与之前一致
+\end{lstlisting}
+
+最后，像语言模型那样从分类分布中采样 token，只需一次调用。这里的 logits
+就是 \Cref{fig:ch01-softmax} 中的那些：
+
+\begin{lstlisting}
+logits = np.array([2.0, 1.0, 0.5, -1.0])
+p = np.exp(logits) / np.exp(logits).sum()     # softmax：一个 PMF
+p                                             # [0.609 0.224 0.136 0.030]
+
+tokens = rng.choice(4, size=10_000, p=p)
+np.bincount(tokens) / len(tokens)             # [0.607 0.223 0.141 0.029]
+\end{lstlisting}
+
+\section{常见概率分布}
+\label{sec:ch05-distributions}
+
+少数几个分布就覆盖了机器学习的大部分需求。每一个其实都是一个\emph{族}：
+一个带少量\emph{参数}的公式，例如伯努利的 $\theta$ 或指数分布的 $\lambda$，
+参数的每一组取值都对应一个具体的分布。我们写作 $p(x; \theta)$ 以表示对
+参数的依赖。选定一个族，就把``数据的分布是什么？''这个有无穷多可能答案的
+问题，变成了``参数是什么？''这个只有几个数作为答案的问题。把这些数拟合到
+数据上正是 \Cref{chap:ch06} 的主题。本节先介绍这些族，从两个概括任一分布的
+数开始。
+
+\subsection{均值与方差}
+\label{sec:ch05-moments}
+
+一个分布有一个中心和一个散布程度。中心就是按概率加权的取值平均。
+
+\begin{definition}[均值与方差]
+  \label{def:mean-variance}
+  随机变量 $X$ 的\emph{均值}，即\emph{期望值}，是
+  \[
+    \E[X] = \sum_x x \, p_X(x)
+    \quad\text{（离散）},
+    \qquad
+    \E[X] = \int_{-\infty}^{\infty} x \, f_X(x)\, dx
+    \quad\text{（连续）}.
+  \]
+  记 $\mu = \E[X]$，则 $X$ 的\emph{方差}是到 $\mu$ 的均方距离，
+  \[
+    \operatorname{Var}(X) = \E\bigl[(X - \mu)^2\bigr],
+  \]
+  用同样的求和或积分计算，只是把 $x$ 换成 $(x - \mu)^2$。\emph{标准差}为
+  $\sigma = \sqrt{\operatorname{Var}(X)}$。
+\end{definition}
+
+对于两颗骰子的点数之和，\Cref{ex:ch05-dice} 的 PMF 关于 $7$ 对称，所以
+$\E[S] = 7$，并且
+\[
+  \operatorname{Var}(S) = \sum_{s=2}^{12} (s - 7)^2\, p_S(s)
+  = \frac{2(25 \cdot 1 + 16 \cdot 2 + 9 \cdot 3 + 4 \cdot 4 + 1 \cdot 5)}{36}
+  = \frac{35}{6} \approx 5.83 ,
+\]
+标准差约为 $2.4$。对于 \Cref{ex:ch05-exponential} 中的指数等待时间，分部
+积分给出 $\E[T] = 1/\lambda = 0.5$ 秒以及 $\operatorname{Var}(T) =
+1/\lambda^2 = 0.25$。方差的单位是平方单位，所以用 $X$ 自身单位表示的标准差
+更易读。
+
+由于求和与积分都是线性的，有两条规则直接从定义推出。对于数 $a$ 与 $b$，
+\begin{equation}
+  \E[aX + b] = a\,\E[X] + b,
+  \qquad
+  \operatorname{Var}(aX + b) = a^2 \operatorname{Var}(X) .
+  \label{eq:ch05-affine-moments}
+\end{equation}
+平移一个随机变量会移动其均值但不会改变其散布；把它按 $a$ 缩放则把标准差
+缩放 $|a|$ 倍。特别地，若 $X$ 均值为 $\mu$、标准差为 $\sigma > 0$，则
+\emph{标准化}后的变量 $(X - \mu)/\sigma$ 的均值为 $0$、方差为 $1$。
+
+这些是 \Cref{sec:ch04-pca-variance} 中用于 PCA 的样本均值与方差的总体版本。
+在那里，平均是对 $N$ 个等权重的数据点进行的；在这里，它遍历所有可能取值，
+并以它们的概率为权重。两者之间的联系，以及为何样本均值会趋近总体均值，将在
+\Cref{chap:ch06} 中讨论。
+
+\subsection{伯努利与二项分布}
+\label{sec:ch05-binomial}
+
+\Cref{sec:ch05-discrete} 中的伯努利分布以概率 $\theta$ 取值 $1$。其均值为
+$\E[X] = 0 \cdot (1 - \theta) + 1 \cdot \theta = \theta$，所以一个``是或否''
+变量的均值就是``是''的概率。其方差为
+\[
+  \operatorname{Var}(X) = (0 - \theta)^2 (1 - \theta) + (1 - \theta)^2
+  \theta = \theta(1 - \theta),
+\]
+在 $\theta = 1/2$ 时最大——此时结果最难预测；在 $\theta = 0$ 或 $1$ 时为零
+——此时不再有任何不确定性。
+
+现在把一次伯努利试验\emph{独立地}重复 $n$ 次——``独立''意味着一次试验的结果
+不告诉我们关于其他试验的任何信息——并统计成功的次数。计数 $K$ 可以是 $0, 1,
+\dots, n$ 中的任何一个。一个含 $k$ 次成功与 $n - k$ 次失败的特定序列的概率为
+$\theta^k (1 - \theta)^{n - k}$，而选择哪些试验成功有 $\binom{n}{k} =
+\frac{n!}{k!\,(n-k)!}$ 种方式，所以
+\[
+  p(k; n, \theta) = \binom{n}{k}\, \theta^k (1 - \theta)^{n - k},
+  \qquad k = 0, 1, \dots, n .
+\]
+这就是\emph{二项}分布。由于 $K$ 是 $n$ 个独立伯努利变量之和，而独立变量的
+均值与方差可加（这是独立性的一个性质，我们暂时先接受它），其均值与方差为
+\[
+  \E[K] = n\theta,
+  \qquad
+  \operatorname{Var}(K) = n\theta(1 - \theta) .
+\]
+
+\begin{example}
+  \label{ex:ch05-test-accuracy}
+  一个分类器在它将遇到的所有样本中，有 $90\%$ 能答对。我们在一个包含 $n =
+  200$ 个随机样本的测试集上评估它。答对的数量 $K$ 服从 $\theta = 0.9$ 的
+  二项分布，所以 $\E[K] = 180$，$\operatorname{Var}(K) = 200 \cdot 0.9 \cdot
+  0.1 = 18$，标准差为 $\sqrt{18} \approx 4.2$ 个正确答案，即 $2.1$ 个准确率
+  百分点。把 PMF 累加可得 $P(K \le 175) \approx 0.145$：大约每七次就有一次，
+  这个 $90\%$ 的模型得分不超过 $87.5\%$。在这么小的测试集上，两个模型之间
+  相差两个百分点可能纯属运气。
+\end{example}
+
+\Cref{fig:ch05-binomial} 画出了这个 PMF。它的钟形绝非偶然，正如
+\Cref{sec:ch05-gaussian} 所解释的那样。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      ybar, bar width=4.5pt, bar shift=0pt,
+      width=0.8\textwidth, height=0.34\textwidth,
+      xmin=163, xmax=197, ymin=0, ymax=0.105,
+      xtick={165,170,...,195}, ytick={0, 0.05, 0.1},
+      yticklabel style={/pgf/number format/fixed,
+        /pgf/number format/precision=2},
+      xlabel={答对数量，$k$}, ylabel={$p(k)$}, axis lines*=left,
+      legend style={at={(0.5,1.03)}, anchor=south, draw=none,
+        /tikz/every even column/.append style={column sep=1.5em}},
+      legend columns=2,
+      legend cell align=left,
+    ]
+      \addplot[fill=blue!35, draw=blue!60!black] coordinates {
+        (164,0.0002) (165,0.0004) (166,0.0008) (167,0.0014) (168,0.0024)
+        (169,0.0042) (170,0.0068) (171,0.0108) (172,0.0163) (173,0.0238)
+        (174,0.0332) (175,0.0444) (176,0.0568) (177,0.0693) (178,0.0806)
+        (179,0.0892) (180,0.0936) (181,0.0931) (182,0.0875) (183,0.0775)
+        (184,0.0644) (185,0.0501) (186,0.0364) (187,0.0245) (188,0.0153)
+        (189,0.0087) (190,0.0045) (191,0.0021) (192,0.0009) (193,0.0003)
+        (194,0.0001)};
+      \addplot[very thick, accent, sharp plot, domain=163:197,
+        samples=120]
+        {exp(-(x-180)^2/36)/sqrt(36*pi)};
+      \legend{{二项分布，$n = 200$，$\theta = 0.9$},
+        {高斯分布，$\mu = 180$，$\sigma^2 = 18$}}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{一个准确率为 $90\%$ 的分类器在 $200$ 个测试样本上的答对数量服从
+    二项分布（柱子）。它大致散布在 $170$ 到 $190$ 之间，并与具有相同均值与
+    方差的高斯密度（红色曲线）十分吻合。}
+  \label{fig:ch05-binomial}
+\end{figure}
+
+\subsection{分类分布与独热向量}
+\label{sec:ch05-categorical}
+
+一个分类随机变量以概率 $\vect{p} = (p_1, \dots, p_K)$ 取 $K$ 个类别之一。
+类别编号 $1, \dots, K$ 是标签而不是数量，所以``平均类别''没有意义。标准的
+做法是把类别编码为\emph{独热}（one-hot）向量 $\vect{x} \in \{0, 1\}^K$，在
+类别对应的位置放一个 $1$，其余位置为 $0$：当 $K = 4$ 时，类别 $2$ 变成
+$(0, 1, 0, 0)$。训练分类器时标签就是这样存储的。
+
+独热编码让 PMF 与均值都变得简洁。恰好有一个 $x_k$ 为 $1$，所以 PMF 可以写成
+一个乘积，其中只有被观测类别对应的那个因子存活下来，
+\[
+  p(\vect{x}; \vect{p}) = \prod_{k=1}^K p_k^{x_k},
+  \qquad
+  \log p(\vect{x}; \vect{p}) = \sum_{k=1}^K x_k \log p_k ,
+\]
+正如 $K = 2$ 时伯努利 PMF $\theta^x (1 - \theta)^{1-x}$ 那样。这个对数概率
+的相反数——其中 $\vect{p}$ 是模型的 softmax 输出、$\vect{x}$ 是真实标签——
+就是用于训练几乎所有分类器的交叉熵损失；\Cref{chap:ch07} 会解释这个名字的
+由来。逐坐标地取独热向量的均值，得到的就是概率向量本身：$\E[x_k] = 1 \cdot
+p_k + 0 \cdot (1 - p_k) = p_k$，所以 $\E[\vect{x}] = \vect{p}$。
+
+统计 $n$ 次独立抽取中每个类别出现的次数，就得到\emph{多项}（multinomial）
+分布，即二项分布的 $K$ 类版本。例如，它刻画了词袋模型中一篇文档的词频。
+
+\subsection{均匀分布与指数分布}
+\label{sec:ch05-uniform-exp}
+
+\Cref{sec:ch05-continuous} 中的两个连续分布可以直接推广。
+
+\paragraph{均匀分布。}
+区间 $[a, b]$ 上的\emph{均匀}分布在区间内具有常数密度 $1/(b - a)$，在区间外
+为 $0$。其均值为中点 $(a + b)/2$，方差为 $(b - a)^2/12$。它是``无任何偏好''
+的分布，也正是随机数生成器所产生的东西；\Cref{sec:ch05-cdf} 展示了如何把
+均匀样本变成任何其他分布的样本。
+
+\paragraph{指数分布。}
+速率为 $\lambda$ 的\emph{指数}分布在 $t \ge 0$ 时具有密度 $\lambda
+e^{-\lambda t}$，均值为 $1/\lambda$，方差为 $1/\lambda^2$。它刻画以恒定平均
+速率发生的事件之间的等待时间：到达服务器的请求、磁盘的故障、顾客的到访。
+
+\begin{aibox}
+  权重初始化会挑选起始权重的方差，使得信号穿过各层时既不被放大也不被缩小。
+  \emph{Glorot}（或 Xavier）初始化~\cite{glorot2010understanding} 对一个有
+  $n_{\text{in}}$ 个输入、$n_{\text{out}}$ 个输出的层，把每个权重从 $[-a, a]$
+  上的均匀分布中抽取，其中 $a = \sqrt{6/(n_{\text{in}} + n_{\text{out}})}$。
+  其方差为 $(2a)^2/12 = a^2/3 = 2/(n_{\text{in}} + n_{\text{out}})$，正是该
+  公式想要命中的目标。这些边界看起来任意，直到我们算出方差。
+\end{aibox}
+
+\subsection{高斯分布}
+\label{sec:ch05-gaussian}
+
+最重要的连续分布是\emph{高斯}分布，又称\emph{正态}分布。
+
+\begin{definition}[高斯分布]
+  \label{def:gaussian}
+  若随机变量 $X$ 的密度为
+  \[
+    \mathcal{N}(x; \mu, \sigma^2)
+    = \frac{1}{\sqrt{2\pi\sigma^2}}
+      \exp\Bigl(-\frac{(x - \mu)^2}{2\sigma^2}\Bigr),
+    \qquad x \in \R ,
+  \]
+  则称 $X$ 服从均值为 $\mu$、方差为 $\sigma^2 > 0$ 的\emph{高斯分布}，记作
+  $X \sim \mathcal{N}(\mu, \sigma^2)$。$\mu = 0$、$\sigma = 1$ 的情形是
+  \emph{标准正态}分布，通常写作 $Z \sim \mathcal{N}(0, 1)$。
+\end{definition}
+
+其形状来自指数项。平方距离 $(x - \mu)^2$ 除以 $2\sigma^2$ 是一个开口向上的
+抛物线，而 $e$ 的负这个抛物线次方就是一个以 $\mu$ 为中心的钟形。参数
+$\sigma$ 决定宽度：距中心一个标准差处，密度降到峰值的约 $61\%$；两个标准差
+处约 $14\%$。前面的常数 $1/\sqrt{2\pi\sigma^2}$ 是使总面积等于 $1$ 所需的
+值，所以窄的高斯必然更高（\Cref{fig:ch05-gaussian} 左）。正如定义所承诺的，
+均值为 $\mu$、方差为 $\sigma^2$。
+
+每个高斯都是标准正态的一个平移加拉伸的副本。若 $Z \sim \mathcal{N}(0, 1)$，
+则
+\begin{equation}
+  X = \mu + \sigma Z \sim \mathcal{N}(\mu, \sigma^2),
+  \label{eq:ch05-gaussian-affine}
+\end{equation}
+反过来，把 $X$ 标准化又得到 $Z = (X - \mu)/\sigma$。由
+\cref{eq:ch05-affine-moments}，均值与方差都对得上；这里的要点在于结果仍然是
+高斯的。所以关于任何高斯的问题都归结为标准正态。特别地，落在均值 $k$ 个
+标准差以内的概率对所有高斯都相同：
+\[
+  P(|X - \mu| \le \sigma) \approx 0.683, \quad
+  P(|X - \mu| \le 2\sigma) \approx 0.954, \quad
+  P(|X - \mu| \le 3\sigma) \approx 0.997 .
+\]
+这就是\emph{68--95--99.7 法则}（\Cref{fig:ch05-gaussian} 右）。高斯的尾部很
+薄：偏离均值三个标准差以上的值大约每千次出现三次，而偏离五个标准差以上的值
+大约每 $170$ 万次出现一次。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      name=gauss, width=0.5\textwidth, height=0.36\textwidth,
+      xmin=-4, xmax=5, ymin=0, ymax=0.85,
+      xtick={-4,-2,...,4}, ytick={0, 0.4, 0.8},
+      xlabel={$x$}, axis lines*=left,
+      legend style={at={(1,1)}, anchor=north east, draw=none,
+        font=\scriptsize, fill=none},
+      legend cell align=left,
+    ]
+      \addplot[very thick, blue!60!black, domain=-4:5, samples=150]
+        {exp(-x^2/2)/sqrt(2*pi)};
+      \addplot[very thick, accent, domain=-4:5, samples=150]
+        {exp(-x^2/(2*0.25))/sqrt(2*pi*0.25)};
+      \addplot[very thick, green!45!black, dashed, domain=-4:5,
+        samples=150] {exp(-(x-2)^2/(2*2.25))/sqrt(2*pi*2.25)};
+      \legend{{$\mu = 0, \sigma = 1$}, {$\mu = 0, \sigma = 0.5$},
+        {$\mu = 2, \sigma = 1.5$}}
+    \end{axis}
+    \begin{axis}[
+      at={(gauss.east)}, anchor=west, xshift=0.05\textwidth,
+      width=0.5\textwidth, height=0.36\textwidth,
+      xmin=-3.8, xmax=3.8, ymin=0, ymax=0.45,
+      xtick={-3,...,3}, ytick={0, 0.2, 0.4},
+      xticklabels={$-3\sigma$, $-2\sigma$, $-\sigma$, $\mu$, $\sigma$,
+        $2\sigma$, $3\sigma$},
+      axis lines*=left,
+    ]
+      \addplot[fill=accent!15, draw=none, domain=-3:3, samples=80]
+        {exp(-x^2/2)/sqrt(2*pi)} \closedcycle;
+      \addplot[fill=accent!30, draw=none, domain=-2:2, samples=80]
+        {exp(-x^2/2)/sqrt(2*pi)} \closedcycle;
+      \addplot[fill=accent!55, draw=none, domain=-1:1, samples=80]
+        {exp(-x^2/2)/sqrt(2*pi)} \closedcycle;
+      \addplot[very thick, blue!60!black, domain=-3.8:3.8, samples=150]
+        {exp(-x^2/2)/sqrt(2*pi)};
+      \node[font=\scriptsize] at (axis cs:0,0.15) {$68.3\%$};
+      \node[font=\scriptsize] at (axis cs:-1.5,0.035) {$13.6\%$};
+      \node[font=\scriptsize] at (axis cs:1.5,0.035) {$13.6\%$};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{左：不同均值与标准差的高斯密度。均值决定中心，$\sigma$ 决定宽度；
+    较窄的曲线更高，从而使每个面积都是 $1$。右：约 $68\%$ 的概率落在均值一个
+    标准差之内，$95\%$ 在两个之内，$99.7\%$ 在三个之内。}
+  \label{fig:ch05-gaussian}
+\end{figure}
+
+\paragraph{高斯为何无处不在。}
+\Cref{fig:ch05-binomial} 显示，一个二项计数——$200$ 个小的独立贡献之和——
+几乎精确地落在一条高斯曲线上。这是\emph{中心极限定理}的一个实例：许多独立
+随机变量之和（其中没有哪个占主导）近似服从高斯分布，无论各个分量服从什么
+分布。测量误差、身高、考试成绩都是许多小效应之和，这正是它们看起来像高斯
+的原因。这个近似好到足以实用。\Cref{fig:ch05-binomial} 中的高斯，在其 CDF
+取到 $175.5$（即到下一个计数的中点）处求值，给出 $P(K \le 175) \approx
+0.144$，对比精确值 $0.145$。
+
+\begin{aibox}
+  高斯分布贯穿整个深度学习。
+  \begin{itemize}
+    \item \emph{初始化。}He 初始化~\cite{he2015delving} 把一个 ReLU 层的每个
+      权重从 $\mathcal{N}(0, 2/n_{\text{in}})$ 中抽取。
+    \item \emph{噪声模型。}假设回归目标是模型预测加上高斯噪声，就把最大似然
+      变成了最小化平方误差，正如 \Cref{chap:ch06} 所示。
+    \item \emph{扩散模型}通过从高斯噪声出发并逐步去除噪声来生成图像。
+    \item \emph{重参数化技巧。}变分自编码器~\cite{kingma2014vae} 需要从
+      $\mathcal{N}(\mu, \sigma^2)$ 中采样，其中 $\mu$ 与 $\sigma$ 是网络的
+      输出，而且它需要关于它们的梯度。直接抽取样本会阻断梯度。像
+      \cref{eq:ch05-gaussian-affine} 那样把它写成 $\mu + \sigma z$（其中
+      $z \sim \mathcal{N}(0, 1)$），就把随机性移入 $z$，留下一个关于 $\mu$ 与
+      $\sigma$ 的可微函数。
+  \end{itemize}
+\end{aibox}
+
+\subsection{多元高斯分布}
+\label{sec:ch05-mvn}
+
+数据点是向量，所以我们需要 $\R^d$ 上的分布。一个\emph{随机向量} $\vect{x} =
+(X_1, \dots, X_d)$ 是由随机变量组成的向量；它由 $\R^d$ 上的密度 $p(\vect{x})$
+描述，该密度在一个区域上的积分就是落在这个区域的概率。它的均值是各分量均值
+组成的向量 $\vect{\mu} = \E[\vect{x}]$。它的散布由\emph{协方差矩阵}描述
+\[
+  \Sigma = \E\bigl[(\vect{x} - \vect{\mu})(\vect{x} - \vect{\mu})^\top\bigr],
+\]
+即 \Cref{sec:ch04-pca-variance} 中样本协方差 $C$ 的总体版本：对角元是各坐标
+的方差，非对角元是它们的协方差。与 $C$ 一样，$\Sigma$ 是对称的，沿单位向量
+$\vect{w}$ 方向的方差为 $\vect{w}^\top \Sigma \vect{w}$。
+
+最简单的随机向量是 $\vect{z} \sim \mathcal{N}(\vect{0}, I)$，它的 $d$ 个坐标
+是独立的标准正态。其密度是 $d$ 个标准正态密度的乘积，
+\[
+  p(\vect{z}) = \prod_{i=1}^d \frac{1}{\sqrt{2\pi}}\, e^{-z_i^2/2}
+  = (2\pi)^{-d/2} \exp\bigl(-\tfrac12 \|\vect{z}\|^2\bigr) .
+\]
+由于密度只依赖于 $\vect{z}$ 的长度，它的等高线是以 $\vect{0}$ 为圆心的圆。
+仿照 \cref{eq:ch05-gaussian-affine}，一个一般的高斯向量就是这个向量的仿射像，
+$\vect{x} = \vect{\mu} + A\vect{z}$，其中 $A$ 可逆。它的均值是 $\vect{\mu}$，
+协方差是
+\[
+  \Sigma = \E\bigl[(A\vect{z})(A\vect{z})^\top\bigr]
+  = A\, \E[\vect{z}\vect{z}^\top]\, A^\top = AA^\top ,
+\]
+因为 $\E[\vect{z}\vect{z}^\top] = I$。$\vect{x}$ 的密度来自
+\Cref{sec:ch03-det-ai} 的变量替换法则：代入 $\vect{z} = A^{-1}(\vect{x} -
+\vect{\mu})$ 并除以 $|\det A|$。两个恒等式使结果变得整洁。其一，
+$\|A^{-1}(\vect{x} - \vect{\mu})\|^2 = (\vect{x} - \vect{\mu})^\top
+(AA^\top)^{-1} (\vect{x} - \vect{\mu})$。其二，$\det \Sigma = \det A \cdot
+\det A^\top = (\det A)^2$，所以 $|\det A| = \sqrt{\det \Sigma}$。
+
+\begin{definition}[多元高斯分布]
+  \label{def:mvn}
+  若随机向量 $\vect{x} \in \R^d$ 的密度为
+  \[
+    \mathcal{N}(\vect{x}; \vect{\mu}, \Sigma)
+    = \frac{1}{(2\pi)^{d/2} \sqrt{\det \Sigma}}
+      \exp\Bigl(-\tfrac12 (\vect{x} - \vect{\mu})^\top \Sigma^{-1}
+      (\vect{x} - \vect{\mu})\Bigr) ,
+  \]
+  则称 $\vect{x}$ 服从均值为 $\vect{\mu}$、协方差为对称正定的 $\Sigma$ 的
+  \emph{多元高斯分布}，记作 $\vect{x} \sim \mathcal{N}(\vect{\mu}, \Sigma)$。
+\end{definition}
+
+当 $d = 1$ 时，$\Sigma = \sigma^2$，这就是 \Cref{def:gaussian} 中的高斯。
+常数中的行列式正是 \Cref{sec:ch03-det-ai} 的面积校正：一个把圆拉伸成更大椭圆
+的协方差，会把同样的概率摊到更大的面积上，因此密度必然更低。
+
+\paragraph{高斯的形状。}
+密度在二次型 $(\vect{x} - \vect{\mu})^\top \Sigma^{-1} (\vect{x} -
+\vect{\mu})$ 取常数值处保持不变，而 $\Sigma$ 的特征向量让这个二次型容易
+解读。由谱定理（\Cref{sec:ch04-symmetric}），$\Sigma = Q\Lambda Q^\top$，在
+旋转后的坐标 $\vect{y} = Q^\top(\vect{x} - \vect{\mu})$ 下，该二次型变成
+$\sum_i y_i^2/\lambda_i$。它的水平集是以 $\vect{\mu}$ 为中心的椭圆，轴沿
+$\Sigma$ 的特征向量方向，半轴长与 $\sqrt{\lambda_i}$（即沿这些轴的标准差）
+成正比。这正是 PCA 背后的图景：高斯数据的主成分就是其椭圆等高线的轴。
+
+\begin{example}
+  \label{ex:ch05-mvn}
+  取 \Cref{ex:ch04-pca-data} 中五个点的均值与协方差，
+  \[
+    \vect{\mu} = \begin{bmatrix} 5 \\ 3 \end{bmatrix},
+    \qquad
+    \Sigma = \begin{bmatrix} 2.5 & 1.5 \\ 1.5 & 2.5 \end{bmatrix}.
+  \]
+  $\Sigma$ 的特征值为沿 $(1, 1)$ 方向的 $4$ 和沿 $(-1, 1)$ 方向的 $1$，所以
+  $\mathcal{N}(\vect{\mu}, \Sigma)$ 的等高线是倾斜 $45^\circ$ 的椭圆，长宽比为
+  $2:1$（\Cref{fig:ch05-mvn}）。沿长轴的标准差为 $2$，沿短轴为 $1$。由于
+  $\det \Sigma = 6.25 - 2.25 = 4$，在 $\vect{\mu}$ 处的峰值密度为 $1/(2\pi
+  \cdot 2) \approx 0.080$。
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=0.6, >=stealth]
+    \draw[gray!25] (0,-1) grid (10,7);
+    \draw[gray!60, ->] (0,-1) -- (10.4,-1) node[right, font=\small] {$x_1$};
+    \draw[gray!60, ->] (0,-1) -- (0,7.4) node[above, font=\small] {$x_2$};
+    \foreach \x in {0,2,...,10} \node[below, font=\scriptsize] at (\x,-1) {\x};
+    \foreach \y in {0,2,...,6} \node[left, font=\scriptsize] at (0,\y) {\y};
+    \fill[blue!8, rotate around={45:(5,3)}] (5,3) ellipse [x radius=4, y radius=2];
+    \draw[blue!50!black, rotate around={45:(5,3)}] (5,3) ellipse [x radius=4, y radius=2];
+    \fill[blue!18, rotate around={45:(5,3)}] (5,3) ellipse [x radius=2, y radius=1];
+    \draw[blue!50!black, rotate around={45:(5,3)}] (5,3) ellipse [x radius=2, y radius=1];
+    \draw[->, very thick, green!45!black] (5,3) -- (6.414,4.414)
+      node[above left=-1pt, font=\scriptsize] {$\sqrt{\lambda_1} = 2$};
+    \draw[->, very thick, green!45!black] (5,3) -- (4.293,3.707)
+      node[anchor=north east, font=\scriptsize] {$\sqrt{\lambda_2} = 1$};
+    \foreach \p in {(7,5), (3,1), (6,2), (4,4)}
+      \fill[accent] \p circle (2.5pt);
+    \fill[black] (5,3) circle (2.5pt) node[below right, font=\scriptsize] {$\vect{\mu}$};
+  \end{tikzpicture}
+  \caption{\Cref{ex:ch05-mvn} 中高斯密度 $\mathcal{N}(\vect{\mu}, \Sigma)$ 的
+    等高线，位于均值一个与两个标准差处。椭圆沿 $\Sigma$ 的特征向量方向（绿色
+    箭头，位于一个标准差处），半轴与其特征值的平方根成正比。红点：
+    \Cref{ex:ch04-pca-data} 中定义这个高斯的数据。}
+  \label{fig:ch05-mvn}
+\end{figure}
+
+\paragraph{采样。}
+构造 $\vect{x} = \vect{\mu} + A\vect{z}$ 也正是抽样的方法：生成独立标准正态
+$\vect{z}$，乘以任一满足 $AA^\top = \Sigma$ 的矩阵 $A$，再加上 $\vect{\mu}$。
+$A$ 有两种常见选法。特征分解给出 $A = Q\Lambda^{1/2}$，先把圆沿各轴拉伸再
+旋转它。\emph{Cholesky 分解} $\Sigma = LL^\top$（其中 $L$ 是下三角）计算更
+廉价，也是各库所采用的。
+
+\subsection{分布小结}
+\label{sec:ch05-dist-summary}
+
+\Cref{tab:ch05-distributions} 汇总了本节的分布。为某个量建模时，从它所取值的
+类型出发：两个结果意味着伯努利，$K$ 个无序类别意味着分类分布，成功的计数
+意味着二项分布，正的等待时间意味着指数分布，而在一个典型值附近变动的实数
+意味着高斯分布。
+
+\begin{table}[ht]
+  \centering
+  \small
+  \caption{常见概率分布。}
+  \label{tab:ch05-distributions}
+  \begin{tabular}{@{}lllll@{}}
+    \toprule
+    分布 & 取值 & PMF 或 PDF & 均值 & 方差 \\
+    \midrule
+    Bernoulli$(\theta)$ & $\{0, 1\}$ & $\theta^x (1 - \theta)^{1-x}$
+      & $\theta$ & $\theta(1 - \theta)$ \\
+    Binomial$(n, \theta)$ & $\{0, \dots, n\}$
+      & $\binom{n}{k}\theta^k (1 - \theta)^{n-k}$
+      & $n\theta$ & $n\theta(1 - \theta)$ \\
+    Categorical$(\vect{p})$ & 独热 $\vect{x}$
+      & $\prod_k p_k^{x_k}$ & $\vect{p}$ & --- \\
+    Uniform$(a, b)$ & $[a, b]$ & $1/(b - a)$
+      & $(a + b)/2$ & $(b - a)^2/12$ \\
+    Exponential$(\lambda)$ & $[0, \infty)$ & $\lambda e^{-\lambda t}$
+      & $1/\lambda$ & $1/\lambda^2$ \\
+    $\mathcal{N}(\mu, \sigma^2)$ & $\R$
+      & $e^{-(x - \mu)^2/(2\sigma^2)} / \sqrt{2\pi\sigma^2}$
+      & $\mu$ & $\sigma^2$ \\
+    $\mathcal{N}(\vect{\mu}, \Sigma)$ & $\R^d$
+      & 见 \Cref{def:mvn} & $\vect{\mu}$ & $\Sigma$（协方差） \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{代码实践：使用分布}
+\label{sec:ch05-dist-code}
+
+\texttt{scipy.stats} 中的每个分布都有相同的方法：\texttt{pmf} 或
+\texttt{pdf}、\texttt{cdf}、\texttt{mean}、\texttt{std} 以及用于采样的
+\texttt{rvs}。\Cref{ex:ch05-test-accuracy} 中的测试集问题只需一行，而模拟几个
+测试集则能显示测量到的准确率波动有多大：
+
+\begin{lstlisting}
+import numpy as np
+from scipy import stats
+
+rng = np.random.default_rng(0)
+B = stats.binom(n=200, p=0.9)
+B.mean(), B.std()                 # 180.0, 4.24
+B.cdf(175)                        # 0.145 = P(K <= 175)
+
+rng.binomial(200, 0.9, size=5) / 200
+# [0.895 0.915 0.935 0.945 0.88 ]：一个模型，五个测试集
+\end{lstlisting}
+
+CDF 的逆，在 SciPy 中称为 \texttt{ppf}（百分位点函数），回答相反的问题：给定
+概率的某一部分位于哪个值以下？
+
+\begin{lstlisting}
+N = stats.norm(loc=0, scale=1)    # loc = mu, scale = sigma
+N.pdf(0)                          # 0.399 = 1/sqrt(2 pi)
+N.cdf(1.96)                       # 0.975
+N.ppf(0.975)                      # 1.96：95% 落在 +-1.96 个 sigma 内
+\end{lstlisting}
+
+\begin{warning}
+  \texttt{stats.norm} 与 PyTorch 的 \texttt{Normal} 以标准差 $\sigma$ 作为其
+  scale，而 \texttt{rng.multivariate\_normal} 与
+  \texttt{stats.multivariate\_normal} 以协方差矩阵 $\Sigma$ 为参数，其对角线上
+  是方差 $\sigma^2$。在期望标准差的地方传入方差，是一种常见而隐蔽的 bug。
+\end{warning}
+
+从 \Cref{ex:ch05-mvn} 的多元高斯中采样并估计其均值与协方差，可以恢复这些
+参数。用 Cholesky 因子手工实现则得到同样的分布：
+
+\begin{lstlisting}
+mu = np.array([5.0, 3.0])
+Sigma = np.array([[2.5, 1.5],
+                  [1.5, 2.5]])
+X = rng.multivariate_normal(mu, Sigma, size=10_000)
+X.mean(axis=0)                    # [4.99 3.00]
+np.cov(X, rowvar=False)           # [[2.51 1.49]
+                                  #  [1.49 2.46]]
+
+L = np.linalg.cholesky(Sigma)     # 下三角，L @ L.T == Sigma
+Z = rng.standard_normal((10_000, 2))
+X2 = mu + Z @ L.T                 # 每行是 mu + L z
+np.cov(X2, rowvar=False)          # [[2.52 1.49]
+                                  #  [1.49 2.52]]
+\end{lstlisting}
+
+\texttt{Z} 的每一行是向量 $\vect{z}^\top$，所以乘积 $\vect{z}^\top L^\top =
+(L\vect{z})^\top$ 一次性把 $L$ 作用于每一行。同样的想法在一维就是重参数化
+技巧：
+
+\begin{lstlisting}
+m, s = 1.5, 0.5                   # 在 VAE 中，是网络的输出
+z = rng.standard_normal(100_000)
+x = m + s * z                     # N(1.5, 0.25) 的样本
+x.mean(), x.std()                 # 1.499, 0.500
+\end{lstlisting}
+
+\section{条件概率与贝叶斯法则}
+\label{sec:ch05-bayes}
+
+到目前为止，每个概率都是在得知结果之前一次性算出的。但在实践中，信息会不断
+到来。垃圾邮件过滤器在看到邮件文字后才决定它是不是垃圾邮件；医生在看到检验
+结果后才判断病人是否患病；语言模型在看到句子的前几个词后才预测下一个词。每
+一条证据都应该改变各种可能性的概率。本节让``在已知 $B$ 的情况下 $A$ 的概率''
+变得精确，并从中推导出贝叶斯法则——那个把证据变成更新后信念的公式。
+
+\subsection{条件概率}
+\label{sec:ch05-conditional}
+
+再掷两颗公平骰子，设 $A$ 为点数之和不小于 $10$ 的事件。$36$ 个有序对中有六个
+符合条件，
+\[
+  A = \{(4, 6), (5, 5), (5, 6), (6, 4), (6, 5), (6, 6)\},
+\]
+所以 $P(A) = 6/36 = 1/6$。现在假设我们被告知第一颗骰子掷出至少 $5$；记这个
+事件为 $B$。这就排除了第一项为 $1$、$2$、$3$ 或 $4$ 的所有有序对。只剩下 $B$
+的 $12$ 个有序对可能发生，它们仍然等可能，其中 $5$ 个落在 $A$ 中
+（\Cref{fig:ch05-conditional}）。在这个消息之下 $A$ 的概率是 $5/12$，是起始
+$1/6$ 的两倍还多。
+
+这个计算做了两件事：它扔掉了 $B$ 之外的结果，并把剩下的结果重新缩放，使它们
+又加和为 $1$。一般而言，新信息把样本空间收缩到 $B$，而 $A$ 幸存下来的部分是
+$A \cap B$。
+
+\begin{definition}[条件概率]
+  \label{def:conditional}
+  对满足 $P(B) > 0$ 的事件 $A$ 与 $B$，\emph{在给定 $B$ 的条件下 $A$ 的条件
+  概率}是
+  \[
+    P(A \mid B) = \frac{P(A \cap B)}{P(B)} .
+  \]
+\end{definition}
+
+对于骰子，$P(A \cap B) = 5/36$ 而 $P(B) = 12/36$，所以 $P(A \mid B) = 5/12$，
+与计数结果一致。除以 $P(B)$ 就是重新缩放那一步：作为 $A$ 的函数，条件概率
+$P(\,\cdot \mid B)$ 满足 \Cref{sec:ch05-rv-def} 的全部三条规则，只是把
+$P(\Omega) = 1$ 换成 $P(B \mid B) = 1$。它是一个货真价实的概率，一个生活在
+$B$ 上的概率。要求 $P(B) > 0$，是因为对不可能发生之事做条件化没有意义。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=0.62]
+    \fill[blue!12] (4,0) rectangle (6,6);
+    \draw[gray!50] (0,0) grid (6,6);
+    \draw[very thick, blue!60!black] (4,0) rectangle (6,6);
+    \foreach \i in {1,...,6} {
+      \node[font=\scriptsize] at (\i-0.5,-0.45) {\i};
+      \node[font=\scriptsize] at (-0.45,\i-0.5) {\i};
+    }
+    \node[font=\small] at (3,-1.2) {第一颗骰子};
+    \node[font=\small, rotate=90] at (-1.2,3) {第二颗骰子};
+    \foreach \p in {(3.5,5.5), (4.5,4.5), (4.5,5.5), (5.5,3.5), (5.5,4.5),
+      (5.5,5.5)}
+      \fill[accent] \p circle (5pt);
+    \node[font=\small, blue!60!black, anchor=west] at (6.3,1.5)
+      {$B$：第一颗骰子 $\ge 5$};
+    \node[font=\small, accent, anchor=west] at (6.3,4.5)
+      {$A$：和 $\ge 10$};
+  \end{tikzpicture}
+  \caption{对事件做条件化。每个方格是 $36$ 个等可能骰子对中的一个。事件 $A$
+    （红点）占 $36$ 个方格中的 $6$ 个，所以 $P(A) = 1/6$。一旦我们知道 $B$
+    （蓝色）已经发生，就只剩下它的 $12$ 个方格可能，其中 $5$ 个在 $A$ 中，所以
+    $P(A \mid B) = 5/12$。}
+  \label{fig:ch05-conditional}
+\end{figure}
+
+条件化并不对称。在 $A$ 的 $6$ 个有序对中，落在 $B$ 里的 $5$ 个给出 $P(B \mid
+A) = 5/6$：一个大的和使得第一颗骰子很大非常可能，而第一颗骰子很大只使和很大
+略微可能。这两个数回答的是不同的问题，把它们搞混是概率推理中最常见的错误
+之一。
+
+\begin{warning}
+  $P(A \mid B)$ 与 $P(B \mid A)$ 是不同的量，而且可能相去甚远。几乎所有职业
+  篮球运动员都很高，所以 $P(\text{很高} \mid \text{效力于 NBA})$ 接近 $1$，然而
+  $P(\text{效力于 NBA} \mid \text{很高})$ 却很小。下面的贝叶斯法则是从其中一个
+  得到另一个的正确方法。
+\end{warning}
+
+\paragraph{乘法法则。}
+把定义两边同乘 $P(B)$ 就把它翻转过来：
+\begin{equation}
+  P(A \cap B) = P(A \mid B)\, P(B) .
+  \label{eq:ch05-product-rule}
+\end{equation}
+这个\emph{乘法法则}把两件事都发生的概率计算为``第一件事发生的概率，乘以在
+第一件事发生之下第二件事发生的概率''。由于 $A \cap B = B \cap A$，$A$ 与 $B$
+的角色可以互换，所以也有 $P(A \cap B) = P(B \mid A)\,P(A)$。反复应用它，就把
+多个事件的概率拆成一串条件概率，即概率的\emph{链式法则}：
+\begin{equation}
+  P(A_1 \cap A_2 \cap \dots \cap A_n)
+  = P(A_1)\, P(A_2 \mid A_1)\, P(A_3 \mid A_1 \cap A_2) \cdots
+    P(A_n \mid A_1 \cap \dots \cap A_{n-1}) .
+  \label{eq:ch05-chain-rule}
+\end{equation}
+例如，从一副洗好的 $52$ 张牌中连续抽出两张 A、且不放回第一张的概率是
+$\frac{4}{52} \cdot \frac{3}{51} = \frac{1}{221}$：第二个因子是条件概率，因为
+一张 A 被抽走后，剩下的 $51$ 张牌里只有 $3$ 张是 A。
+
+\begin{aibox}
+  链式法则就是语言模型的定义。句子 $w_1 w_2 \dots w_n$ 的概率是
+  \[
+    P(w_1, \dots, w_n) = \prod_{t=1}^{n} P(w_t \mid w_1, \dots, w_{t-1}),
+  \]
+  没有任何近似。像 GPT~\cite{radford2018gpt} 这样的模型只学习这些因子：给定
+  已出现的词，它在下一个词上输出一个分类分布。生成文本时先采样 $w_1$，再在
+  给定 $w_1$ 下采样 $w_2$，如此继续，一次一个条件概率。若模型在开头给
+  ``The'' 的概率为 $0.05$，在 ``The'' 之后给 ``cat'' 的概率为 $0.01$，在
+  ``The cat'' 之后给 ``sat'' 的概率为 $0.2$，那么它给 ``The cat sat'' 的概率
+  就是 $0.05 \times 0.01 \times 0.2 = 10^{-4}$。训练最大化这个乘积的对数，即
+  每个 token 一个对数概率之和。
+\end{aibox}
+
+\subsection{全概率公式}
+\label{sec:ch05-total-prob}
+
+通常我们知道的是条件概率，而想要的是无条件概率。假设 $B_1, \dots, B_K$
+\emph{划分}了样本空间：其中恰好一个发生，所以任意两个都不可能同时发生，而
+它们合起来覆盖了每一个结果。那么任一事件 $A$ 就拆成 $A \cap B_1, \dots, A
+\cap B_K$ 这些互不重叠的部分。把它们的概率相加，并用乘法法则写出每一项，就
+得到\emph{全概率公式}：
+\begin{equation}
+  P(A) = \sum_{k=1}^{K} P(A \cap B_k)
+  = \sum_{k=1}^{K} P(A \mid B_k)\, P(B_k) .
+  \label{eq:ch05-total-prob}
+\end{equation}
+$A$ 的概率是它在每种情形下的条件概率的加权平均，权重是每种情形发生的可能性。
+最常见的划分有两块，$B$ 与其补集 $B^c$（``非 $B$''）：
+\[
+  P(A) = P(A \mid B)\, P(B) + P(A \mid B^c)\, P(B^c) .
+\]
+
+例如，某人群中 $1\%$ 的人患有某种疾病。针对它的检验对 $99\%$ 的患病者呈阳性，
+而且会错误地对 $5\%$ 的非患病者呈阳性。设 $D$ 为患病事件，$+$ 为检验呈阳性
+事件。那么
+\[
+  P(+) = P(+ \mid D)\, P(D) + P(+ \mid D^c)\, P(D^c)
+  = 0.99 \times 0.01 + 0.05 \times 0.99 = 0.0594 .
+\]
+约 $6\%$ 的检验呈阳性。其中大多数——$0.0594$ 里的 $0.0495$——来自健康人群，
+仅仅是因为健康人多得多，可供出错。请记住这个观察，它是下一小节的核心。
+
+\subsection{独立性}
+\label{sec:ch05-independence}
+
+有时新消息什么也不改变。已知第一颗骰子掷出 $2$，点数之和为 $7$ 的概率是多少？
+第二颗骰子必须掷出 $5$，这以概率 $1/6$ 发生，与没有任何信息时的 $P(S = 7)$
+相同。无论第一颗骰子掷出什么都一样：每个值都恰好留有一条达到 $7$ 的路径。仅
+凭第一颗骰子，不能说明点数之和是否会是 $7$。
+
+\begin{definition}[独立性]
+  \label{def:independence}
+  若
+  \[
+    P(A \cap B) = P(A)\, P(B) ,
+  \]
+  则称事件 $A$ 与 $B$\emph{独立}。当 $P(B) > 0$ 时，这等同于 $P(A \mid B) =
+  P(A)$：得知 $B$ 已发生并不改变 $A$ 的概率。若对所有的取值集合 $S$ 与 $T$，
+  $\{X \in S\}$ 与 $\{Y \in T\}$ 都是独立事件，则称随机变量 $X$ 与 $Y$ 独立。
+\end{definition}
+
+乘积形式之所以是正式定义，是因为它对称，并且在 $P(B) = 0$ 时仍有意义。把它
+除以 $P(B)$ 就得到条件形式，所以两者在都适用时是一致的。对于骰子，$P(S = 7
+\text{ 且第一颗骰子 } = 2) = 1/36 = \frac16 \cdot \frac16$，所以这两个事件独立。
+另一方面，$S \ge 10$ 与``第一颗骰子 $\ge 5$''并不独立：$P(A \mid B) = 5/12
+\ne 1/6 = P(A)$。
+
+独立性正是 \Cref{sec:ch05-binomial} 中二项分布成立的原因。对于独立试验，乘法
+法则无需条件化，$P(A_1 \cap \dots \cap A_n) = P(A_1) \cdots P(A_n)$，这正是
+$k$ 次成功与 $n - k$ 次失败的序列具有概率 $\theta^k(1 - \theta)^{n - k}$ 的
+原因。它也正是 \Cref{sec:ch05-mvn} 中把 $\vect{z} \sim \mathcal{N}(\vect{0},
+I)$ 的密度写成一维密度乘积的依据。
+
+\begin{note}
+  独立性是关于概率的陈述，而不是关于事件能否同时发生的陈述。不可能同时发生的
+  事件，例如``骰子掷出 $1$''与``骰子掷出 $2$''，恰恰是最不独立的：若一个发生，
+  另一个的概率就是 $0$。
+\end{note}
+
+\subsection{贝叶斯法则}
+\label{sec:ch05-bayes-rule}
+
+现在我们来到那个反转条件概率的公式。它由条件概率的定义用三行就能推出。
+
+\begin{theorem}[贝叶斯法则]
+  \label{thm:bayes}
+  对满足 $P(A) > 0$ 与 $P(B) > 0$ 的事件 $A$ 与 $B$，
+  \[
+    P(A \mid B) = \frac{P(B \mid A)\, P(A)}{P(B)} .
+  \]
+  若 $A_1, \dots, A_K$ 划分了样本空间且每个 $P(A_k) > 0$，则对每个 $j$，
+  \[
+    P(A_j \mid B)
+    = \frac{P(B \mid A_j)\, P(A_j)}{\sum_{k=1}^{K} P(B \mid A_k)\, P(A_k)} .
+  \]
+\end{theorem}
+
+\begin{proof}
+  事件``$A$ 与 $B$ 都发生''可以从任一事件出发来描述。由
+  \Cref{def:conditional}，一次以 $B$ 为条件、一次以 $A$ 为条件地应用，得
+  \[
+    P(A \mid B) = \frac{P(A \cap B)}{P(B)},
+    \qquad
+    P(B \mid A) = \frac{P(A \cap B)}{P(A)} .
+  \]
+  把每个方程乘以其分母，就以两种方式表达了同一个数 $P(A \cap B)$：
+  \[
+    P(A \mid B)\, P(B) = P(A \cap B) = P(B \mid A)\, P(A) .
+  \]
+  把外侧的两个表达式除以 $P(B) > 0$ 即得第一个公式。对于第二个，取 $A = A_j$
+  应用第一个公式，并按划分 $A_1, \dots, A_K$ 用全概率公式
+  \eqref{eq:ch05-total-prob} 展开分母 $P(B)$。
+\end{proof}
+
+这就是全部推导：联合概率 $P(A \cap B)$ 可以按两种顺序分解，令这两种分解相等，
+就能用我们已知的条件概率解出我们想要的那个。除条件概率的定义之外不需要任何
+东西。
+
+贝叶斯法则的各项都有名字，它们来自把 $A$ 读作关于世界的假设、把 $B$ 读作观测
+到的证据：
+\[
+  \underbrace{P(A \mid B)}_{\text{后验}}
+  = \frac{\overbrace{P(B \mid A)}^{\text{似然}}\;
+          \overbrace{P(A)}^{\text{先验}}}
+         {\underbrace{P(B)}_{\text{证据}}} .
+\]
+\begin{itemize}
+  \item \emph{先验} $P(A)$ 是看到证据之前该假设有多可信。
+  \item \emph{似然} $P(B \mid A)$ 是该假设对证据的预测有多好：若假设为真，观测
+    到该结果的可能性有多大。
+  \item \emph{证据} $P(B)$ 是观测的总概率，在所有假设上求和。它不取决于我们
+    询问的是哪个假设，所以它只是把后验重新缩放，使它们加和为 $1$。
+  \item \emph{后验} $P(A \mid B)$ 是看到证据之后该假设更新后的可信度。
+\end{itemize}
+由于证据对每个假设都相同，这个法则常写成比例式，
+\begin{equation}
+  \text{后验} \;\propto\; \text{似然} \times \text{先验},
+  \label{eq:ch05-bayes-prop}
+\end{equation}
+理解为这些乘积随后要除以它们的和。一个假设最终会变得可信，当且仅当它一开始
+就可信\emph{而且}能很好地解释数据；仅靠其中任何一方都不够。
+
+\begin{example}
+  \label{ex:ch05-disease}
+  回到 \Cref{sec:ch05-total-prob} 的疾病检验：患病率 $P(D) = 0.01$，灵敏度
+  $P(+ \mid D) = 0.99$，假阳性率 $P(+ \mid D^c) = 0.05$。一位病人检验呈阳性。
+  他患病的可能性有多大？贝叶斯法则，配合前面算出的证据 $P(+) = 0.0594$，给出
+  \[
+    P(D \mid +) = \frac{P(+ \mid D)\, P(D)}{P(+)}
+    = \frac{0.99 \times 0.01}{0.0594} = \frac{0.0099}{0.0594}
+    = \frac16 \approx 0.167 .
+  \]
+  一次在患病者身上有 $99\%$ 正确率的检验，阳性结果只留下 $17\%$ 的患病概率。
+  似然强烈支持患病，但先验强烈支持健康，而由于疾病罕见，先验获胜了。
+
+  现在病人又做了一次独立的检验，结果仍为阳性。第一次检验后的后验成为第二次的
+  先验，$P(D) = 1/6$：
+  \[
+    P(D \mid {+}{+}) =
+    \frac{0.99 \times \frac16}{0.99 \times \frac16 + 0.05 \times \frac56}
+    = \frac{0.165}{0.2067} \approx 0.80 .
+  \]
+  两次阳性检验把概率从 $1\%$ 提高到 $80\%$。每一条新证据都更新前一个后验。
+\end{example}
+
+把这些数变成人数就直观了（\Cref{fig:ch05-bayes-tree}）。设想 $10{,}000$ 个人。
+平均有 $100$ 人患病，其中 $99$ 人检验呈阳性。在 $9{,}900$ 个健康人中，$5\%$
+即 $495$ 人也呈阳性。于是有 $594$ 人检验呈阳性，其中只有 $99$ 人——六分之一
+——真的患病。这个法则不过是在所有可能产生该证据的人中，挑出满足该假设的那
+部分。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[
+      every node/.style={font=\small, align=center},
+      box/.style={draw=gray!60, rounded corners=2pt, inner sep=3pt,
+        minimum width=6.2em},
+      posbox/.style={box, fill=accent!15, draw=accent},
+      edge/.style={gray!70, thick},
+      lab/.style={font=\scriptsize, text=ink, inner sep=1pt}]
+    \node[box] (all) at (0,0) {$10{,}000$\\人};
+    \node[box] (s) at (4,1.3) {$100$ 患病};
+    \node[box] (h) at (4,-1.3) {$9{,}900$ 健康};
+    \node[posbox] (sp) at (8.4,1.95) {$99$ 检验 $+$};
+    \node[box] (sn) at (8.4,0.65) {$1$ 检验 $-$};
+    \node[posbox] (hp) at (8.4,-0.65) {$495$ 检验 $+$};
+    \node[box] (hn) at (8.4,-1.95) {$9{,}405$ 检验 $-$};
+    \draw[edge] (all.east) -- node[lab, above, sloped] {$1\%$} (s.west);
+    \draw[edge] (all.east) -- node[lab, below, sloped] {$99\%$} (h.west);
+    \draw[edge] (s.east) -- node[lab, above, sloped] {$99\%$} (sp.west);
+    \draw[edge] (s.east) -- node[lab, below, sloped] {$1\%$} (sn.west);
+    \draw[edge] (h.east) -- node[lab, above, sloped] {$5\%$} (hp.west);
+    \draw[edge] (h.east) -- node[lab, below, sloped] {$95\%$} (hn.west);
+  \end{tikzpicture}
+  \caption{\Cref{ex:ch05-disease} 的疾病检验，用人数表示。在检验呈阳性的 $99 +
+    495 = 594$ 人（红色）中，$99$ 人患病，所以 $P(D \mid +) = 99/594 = 1/6$。
+    罕见疾病提供的真阳性很少；庞大的健康人群提供的假阳性却很多。}
+  \label{fig:ch05-bayes-tree}
+\end{figure}
+
+忽视先验、把 $P(+ \mid D) = 0.99$ 读成 $P(D \mid +)$ 的做法称为\emph{基础比率
+谬误}（base rate fallacy）。这正是上面警告所描述的把 $P(A \mid B)$ 与
+$P(B \mid A)$ 相混淆，而贝叶斯法则表明两者的差距就是比值 $P(A)/P(B)$，这里是
+$0.01/0.0594$。
+
+\begin{example}
+  \label{ex:ch05-spam}
+  某个邮箱中 $30\%$ 的邮件是垃圾邮件。单词``free''出现在 $40\%$ 的垃圾邮件
+  和 $5\%$ 的正常邮件中。一封新邮件含有``free''。以垃圾与非垃圾为假设，
+  \[
+    P(\text{垃圾} \mid \text{free})
+    = \frac{0.40 \times 0.30}{0.40 \times 0.30 + 0.05 \times 0.70}
+    = \frac{0.120}{0.155} \approx 0.77 .
+  \]
+  一个词就把垃圾邮件的概率从 $30\%$ 移到 $77\%$。似然比 $0.40/0.05 = 8$ 衡量
+  这个词指向垃圾邮件的强度有多大，它大得足以推翻一个偏向正常邮件的先验。
+\end{example}
+
+\begin{example}
+  \label{ex:ch05-coins}
+  一个袋子里有三枚硬币：一枚公平的，正面概率 $\theta = 0.5$；一枚偏向正面的，
+  $\theta = 0.8$；一枚偏向反面的，$\theta = 0.2$。我们随机抽出一枚，所以每枚
+  的先验概率都是 $1/3$，抛三次，看到三次正面。这是哪枚硬币？给定硬币后各次
+  抛掷独立，所以三次正面的似然是 $\theta^3$：$0.125$、$0.512$ 与 $0.008$。由
+  \cref{eq:ch05-bayes-prop}，后验与 $\frac13 \theta^3$ 成正比。证据是
+  $\frac13(0.125 + 0.512 + 0.008) = 0.215$，除以它得
+  \[
+    P(\theta = 0.5 \mid \text{HHH}) \approx 0.194, \quad
+    P(\theta = 0.8 \mid \text{HHH}) \approx 0.794, \quad
+    P(\theta = 0.2 \mid \text{HHH}) \approx 0.012 .
+  \]
+  数据教会了我们关于未知参数 $\theta$ 的某些东西，形式是它所有可能取值上的一个
+  完整分布，而不只是一个猜测。最可能的值 $\theta = 0.8$ 就是\emph{最大后验}
+  （MAP）估计。\Cref{chap:ch06} 将对能取连续区间值的参数发展这一思想。
+\end{example}
+
+\paragraph{随机变量的贝叶斯法则。}
+上面的一切都适用于随机变量，因为像 $\{X = x\}$ 这样的陈述就是事件。对离散的
+$X$ 与 $Y$，给定 $Y = y$ 时 $X$ 的\emph{条件 PMF} 是 $p(x \mid y) = p(x,
+y)/p(y)$，其中 $p(x, y) = P(X = x, Y = y)$ 是\emph{联合} PMF，而贝叶斯法则
+读作
+\[
+  p(x \mid y) = \frac{p(y \mid x)\, p(x)}{\sum_{x'} p(y \mid x')\, p(x')} .
+\]
+对连续变量，同样的公式成立，只需把概率换成密度、把求和换成积分。在
+\Cref{ex:ch05-coins} 的设定下，让 $\theta$ 可以取 $[0, 1]$ 中的任意数、数据记作
+$\mathcal{D}$，
+\[
+  p(\theta \mid \mathcal{D})
+  = \frac{p(\mathcal{D} \mid \theta)\, p(\theta)}
+         {\int p(\mathcal{D} \mid \theta')\, p(\theta')\, d\theta'} .
+\]
+这就是贝叶斯法则进入机器学习的形式：$\theta$ 是模型的参数，$\mathcal{D}$ 是
+训练数据，而后验描述训练之后哪些参数是可信的。
+
+\begin{aibox}
+  贝叶斯法则支撑着构建分类器的两条路线。\emph{判别式}模型，如逻辑回归或带
+  softmax 输出的神经网络，直接学习给定输入 $\vect{x}$ 时类别 $y$ 的后验
+  $p(y \mid \vect{x})$。\emph{生成式}模型学习类先验 $p(y)$ 以及各类内部输入
+  的似然 $p(\vect{x} \mid y)$，并用贝叶斯法则分类，$p(y \mid \vect{x}) \propto
+  p(\vect{x} \mid y)\, p(y)$。\emph{朴素贝叶斯}垃圾邮件过滤器就是经典例子。它
+  通过假设各词在\emph{给定类别之下}独立，把 \Cref{ex:ch05-spam} 推广到许多词，
+  从而使 $p(\vect{x} \mid y)$ 成为每个词一个因子的乘积。
+
+  先验在实践中也很重要。一个在欺诈与正常交易数量相等的训练数据上训练的欺诈
+  检测器，学到的后验是针对 $50\%$ 欺诈这一先验的。若真实比率是 $0.1\%$，它的
+  概率就高得离谱，原因与罕见疾病的阳性检验通常是虚警相同。把每个类概率乘以
+  真实先验与训练先验之比，再重新归一化，即可纠正它们。
+\end{aibox}
+
+\subsection{代码实践：条件化与更新}
+\label{sec:ch05-bayes-code}
+
+在模拟数据上，对 $B$ 做条件化意味着只保留 $B$ 发生的那些样本。用 NumPy 就是
+用布尔掩码做索引。对于 \Cref{fig:ch05-conditional} 的骰子：
+
+\begin{lstlisting}
+import numpy as np
+
+rng = np.random.default_rng(0)
+rolls = rng.integers(1, 7, size=(100_000, 2))
+S = rolls.sum(axis=1)
+A = S >= 10                   # 布尔掩码，每次投掷对应一项
+B = rolls[:, 0] >= 5
+
+A.mean()                      # 0.166 = P(A)，精确值 1/6
+A[B].mean()                   # 0.413 = P(A | B)，精确值 5/12
+B[A].mean()                   # 0.831 = P(B | A)，精确值 5/6
+\end{lstlisting}
+
+\texttt{A[B]} 保留 $B$ 发生的那几次投掷所对应的 \texttt{A} 项，这就是代码中的
+样本空间收缩，其均值就是那些投掷中 $A$ 也发生的比例。模拟一百万个病人，无需
+任何公式即可重现 \Cref{ex:ch05-disease}：
+
+\begin{lstlisting}
+n = 1_000_000
+sick = rng.random(n) < 0.01
+positive = np.where(sick, rng.random(n) < 0.99,   # 对病人的检验
+                          rng.random(n) < 0.05)   # 对健康人的检验
+positive.mean()               # 0.059 = P(+)
+sick[positive].mean()         # 0.166 = P(D | +)，精确值 1/6
+\end{lstlisting}
+
+有了精确的数字，在一组假设上应用贝叶斯法则只需三行：把先验乘以似然，再除以
+和，如 \cref{eq:ch05-bayes-prop}。把后验作为下一个先验重新代入即可实现顺序
+更新：
+
+\begin{lstlisting}
+def bayes(prior, likelihood):
+    joint = prior * likelihood          # 对每个 k：P(B | A_k) P(A_k)
+    return joint / joint.sum()          # 除以证据 P(B)
+
+prior = np.array([0.01, 0.99])          # 患病，健康
+lik_pos = np.array([0.99, 0.05])        # P(+ | 患病), P(+ | 健康)
+post = bayes(prior, lik_pos)            # [0.167 0.833]
+bayes(post, lik_pos)                    # [0.798 0.202]：第二次阳性
+
+theta = np.array([0.5, 0.8, 0.2])       # 三枚硬币
+p = np.ones(3) / 3
+for heads in [1, 1, 1]:
+    p = bayes(p, theta if heads else 1 - theta)
+p                                       # [0.194 0.794 0.012]
+\end{lstlisting}
+
+逐次抛掷更新与 \Cref{ex:ch05-coins} 中一次用上三次抛掷给出同样的后验，因为
+给定硬币后各次抛掷独立：一次一个地乘入似然，与一次性全部乘入，得到相同的
+乘积。
+
+\begin{tip}
+  观测很多时，似然的乘积会迅速变得比计算机能存储的最小数还小，后验就变成了
+  \texttt{0/0}。此时应改用对数：把对数似然加到对数先验上，减去最大的那一项，
+  然后才取指数并归一化。这与让 softmax 保持稳定的技巧相同。
+\end{tip}
+
+\section{小结}
+\label{sec:ch05-summary}
+
+\begin{itemize}
+  \item \emph{随机变量}是给试验的每个结果赋一个数的函数。它的\emph{分布}
+    说明每个取值的可能性有多大，一旦得到分布，通常就可以忘掉样本空间。
+  \item \emph{离散}随机变量有 PMF，$p(x) = P(X = x)$，其值之和为 $1$。
+    \emph{连续}随机变量有密度，它在一个区间上的积分就是该区间的概率。密度是
+    一种速率而非概率，可以超过 $1$；每个单独取值的概率都是 $0$。
+  \item CDF $F(x) = P(X \le x)$ 描述两类随机变量：对离散变量是阶梯，对连续变量
+    是光滑曲线，其斜率就是密度。对它求逆，就把均匀随机数变成任何分布的样本。
+  \item \emph{均值}是取值的概率加权平均，\emph{方差}是到均值的均方距离。在
+    $X \mapsto aX + b$ 下，均值变为 $a\E[X] + b$，方差变为 $a^2
+    \operatorname{Var}(X)$。
+  \item 少数几个族覆盖了大部分需求：伯努利用于是或否的结果，二项用于成功的
+    计数，分类分布（配合独热标签）用于 $K$ 个类别，均匀用于无偏好，指数用于
+    等待时间，高斯用于在典型值附近变动的量。\Cref{tab:ch05-distributions} 列出
+    了它们的公式。
+  \item 每个高斯都是 $\mu + \sigma Z$（$Z$ 为标准正态），所以约 $68\%$、$95\%$、
+    $99.7\%$ 的概率分别落在均值一个、两个、三个标准差之内。由中心极限定理，许多
+    小的独立效应之和近似服从高斯。
+  \item 多元高斯 $\mathcal{N}(\vect{\mu}, \Sigma)$ 具有椭圆等高线，其轴是
+    $\Sigma$ 的特征向量。它可采样为 $\vect{\mu} + L\vect{z}$（其中 $LL^\top =
+    \Sigma$），即重参数化技巧的多元形式。
+  \item \emph{条件概率} $P(A \mid B) = P(A \cap B)/P(B)$ 把样本空间限制到 $B$
+    并重新缩放。它给出乘法法则与链式法则，后者把一个句子的概率分解为每个词的
+    一次下一个 token 预测。一般而言 $P(A \mid B) \ne P(B \mid A)$。
+  \item \emph{全概率公式}通过拆分情形计算 $P(A) = \sum_k P(A \mid
+    B_k)\,P(B_k)$。当 $P(A \cap B) = P(A)\,P(B)$，即得知其中一个不改变另一个的
+    概率时，事件\emph{独立}。
+  \item \emph{贝叶斯法则} $P(A \mid B) = P(B \mid A)\,P(A)/P(B)$ 由把
+    $P(A \cap B)$ 写成两种方式推出。后验与似然乘以先验成正比：一个假设变得
+    可信，仅当它一开始就可信并且很好地解释了证据。忽视先验——例如把罕见疾病的
+    阳性检验当真——就是基础比率谬误。
+  \item 一次观测之后的后验是下一次的先验。应用于模型参数，$p(\theta \mid
+    \mathcal{D}) \propto p(\mathcal{D} \mid \theta)\,p(\theta)$ 引向
+    \Cref{chap:ch06} 中的 MAP 估计。在代码中，用掩码筛选样本做条件化，并在对数
+    空间中相乘多个似然。
+\end{itemize}
+
+Deisenroth、Faisal 与 Ong~\cite{deisenroth2020mml} 更深入地涵盖了机器学习所需
+的概率，而 Goodfellow、Bengio 与 Courville~\cite{goodfellow2016deep} 给出了一
+份面向深度学习的简明综述。

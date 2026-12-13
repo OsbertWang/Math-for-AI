@@ -1,0 +1,239 @@
+% ---------------------------------------------------------------
+% 宏包
+% ---------------------------------------------------------------
+% 中文排版：主文件使用 ctexbook 文档类并指定 fontset=founder。
+% 以下不再加载 T1/fontenc、inputenc 以及西文字体宏包（newtxtext、
+% sourcesans、sourcecodepro、newtxmath），以免与 ctex 的中文字体
+% 设置冲突；西文字体由 ctex 一并处理。
+
+% 数学与定理环境
+\usepackage{amsmath, amsthm}
+\usepackage{amssymb}
+\usepackage{microtype}
+\usepackage[margin=1in, headheight=14pt]{geometry}
+
+\usepackage{mathtools, bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage{fontawesome5}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage[font=small, labelfont=it, textfont=it, labelsep=period,
+  justification=raggedright, singlelinecheck=false]{caption}
+\usepackage{hyperref}
+\usepackage[nameinlink]{cleveref}
+
+\graphicspath{{assets/}}
+
+% ---------------------------------------------------------------
+% 颜色
+% ---------------------------------------------------------------
+\definecolor{accent}{HTML}{B3002D}   % 强调红
+\definecolor{ink}{gray}{0.15}
+\definecolor{rule}{gray}{0.70}
+\definecolor{codebg}{gray}{0.95}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!50!black,
+  citecolor=green!40!black,
+  urlcolor=blue!60!black,
+  pdftitle={实用人工智能数学},
+}
+
+% ---------------------------------------------------------------
+% 标题格式（全部由 ctex 的 \ctexset 与原生机制实现，不依赖
+% titlesec / indentfirst；ctexbook 已内置 indentfirst 行为）
+% ---------------------------------------------------------------
+% 章标题：借鉴 ctex 手册例 24，上下两条红色装饰线，
+% 章名“第 n 章”竖排为小盒子，标题居中大字。
+\newcommand\chapternamebox[1]{%
+  \parbox{\ccwd}{\linespread{1}\selectfont\centering #1}}
+\ctexset{
+  chapter = {
+    beforeskip = 0pt,
+    fixskip = true,
+    format = {\sffamily\Huge\bfseries\color{ink}},
+    nameformat = {\color{accent}\rule{\linewidth}{1bp}\par\bigskip\hfill
+      \chapternamebox},
+    number = \arabic{chapter},
+    aftername = {\par\medskip},
+    aftertitle = {\par\bigskip\nointerlineskip\color{accent}%
+      \rule{\linewidth}{2bp}\par},
+  },
+  section = {
+    format = {\sffamily\Large\bfseries\color{ink}},
+    aftername = {\hspace{0.8em}},
+    beforeskip = 3.5ex plus 1ex minus .2ex,
+    afterskip = 1.5ex,
+  },
+  subsection = {
+    format = {\sffamily\large\bfseries\color{ink}},
+    aftername = {\hspace{0.8em}},
+    beforeskip = 3ex plus 1ex minus .2ex,
+    afterskip = 1ex,
+  },
+  subsubsection = {
+    format = {\sffamily\normalsize\bfseries\color{ink}},
+    aftername = {\hspace{0.8em}},
+  },
+  paragraph = {
+    runin = true,
+    format = {\sffamily\normalsize\bfseries\color{ink}},
+    beforeskip = 1.5ex plus .5ex,
+    afterskip = 0.6em,
+  },
+  part = {
+    format = {\centering\sffamily\color{ink}},
+    nameformat = {\large},
+    titleformat = {\Huge\bfseries},
+    aftername = {\par},
+  },
+}
+
+% ---------------------------------------------------------------
+% 页眉：“12 | 第 1 章：凸函数”在左侧，
+% “小节标题 | 13”在右侧。
+% ---------------------------------------------------------------
+\newcommand{\headbar}{\enspace\textcolor{rule}{|}\enspace}
+\makeatletter
+\renewcommand{\chaptermark}[1]{%
+  \markboth{\if@mainmatter\CTEXthechapter: \fi#1}{#1}}
+\makeatother
+\renewcommand{\sectionmark}[1]{\markright{#1}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[LE]{\sffamily\small\thepage\headbar\leftmark}
+\fancyhead[RO]{\sffamily\small\rightmark\headbar\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\fancypagestyle{plain}{\fancyhf{}%
+  \fancyfoot[C]{\sffamily\small\thepage}}
+
+% ---------------------------------------------------------------
+% 图表标题：“图 1-1.” 与 “表 1-1.”
+% ---------------------------------------------------------------
+\renewcommand{\thefigure}{\thechapter-\arabic{figure}}
+\renewcommand{\thetable}{\thechapter-\arabic{table}}
+\captionsetup[table]{position=top}
+\captionsetup[figure]{name=图}
+\captionsetup[table]{name=表}
+
+% ---------------------------------------------------------------
+% 列表
+% ---------------------------------------------------------------
+\setlist{itemsep=0.3ex, parsep=0pt, topsep=0.5ex}
+\setlist[itemize]{label=\textcolor{ink}{\small\textbullet}}
+
+% ---------------------------------------------------------------
+% 定理类环境
+% ---------------------------------------------------------------
+\newtheoremstyle{bookdef}
+  {1.5ex}{1.5ex}{\normalfont}{}{\sffamily\bfseries}{.}{0.5em}{}
+\newtheoremstyle{bookplain}
+  {1.5ex}{1.5ex}{\itshape}{}{\sffamily\bfseries}{.}{0.5em}{}
+\newtheoremstyle{bookremark}
+  {1.5ex}{1.5ex}{\normalfont}{}{\sffamily\itshape}{.}{0.5em}{}
+
+\theoremstyle{bookdef}
+\newtheorem{definition}{定义}[chapter]
+\newtheorem{example}{例}[chapter]
+\newtheorem{exercise}{习题}[chapter]
+
+\theoremstyle{bookplain}
+\newtheorem{theorem}{定理}[chapter]
+\newtheorem{proposition}[theorem]{命题}
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{corollary}[theorem]{推论}
+
+% cleveref 将共享计数器的定理按计数器名（“定理”）引用；
+% 这里将每一个别名映射回其本名。
+\AddToHook{env/proposition/begin}{\crefalias{theorem}{proposition}}
+\AddToHook{env/lemma/begin}{\crefalias{theorem}{lemma}}
+\AddToHook{env/corollary/begin}{\crefalias{theorem}{corollary}}
+
+% 为 cleveref 提供中文环境名
+\crefname{definition}{定义}{定义}
+\Crefname{definition}{定义}{定义}
+\crefname{example}{例}{例}
+\Crefname{example}{例}{例}
+\crefname{theorem}{定理}{定理}
+\Crefname{theorem}{定理}{定理}
+\crefname{proposition}{命题}{命题}
+\Crefname{proposition}{命题}{命题}
+\crefname{lemma}{引理}{引理}
+\Crefname{lemma}{引理}{引理}
+\crefname{corollary}{推论}{推论}
+\Crefname{corollary}{推论}{推论}
+\crefname{equation}{式}{式}
+\Crefname{equation}{式}{式}
+\crefname{figure}{图}{图}
+\Crefname{figure}{图}{图}
+\crefname{table}{表}{表}
+\Crefname{table}{表}{表}
+\crefname{section}{节}{节}
+\Crefname{section}{节}{节}
+\crefname{chapter}{章}{章}
+\Crefname{chapter}{章}{章}
+
+\theoremstyle{bookremark}
+\newtheorem*{remark}{注}
+
+% ---------------------------------------------------------------
+% 提示框：左侧页边图标，
+% 一个带彩色侧线的浅色底纹框。
+% ---------------------------------------------------------------
+\newcommand{\calloutbox}[4]{% name, title, icon, color
+  \newtcolorbox{#1}[1][]{
+    enhanced, breakable, sharp corners, frame hidden,
+    colback=#4!5!white,
+    borderline west={2pt}{0pt}{#4},
+    left=3.2em, right=1em, top=1.2ex, bottom=1.2ex,
+    before skip=2ex, after skip=2ex,
+    fontupper=\small,
+    before upper={{\sffamily\bfseries\color{#4}#2}\par\smallskip},
+    overlay unbroken and first={%
+      \node[anchor=north, text=#4, font=\Large]
+        at ([xshift=1.7em, yshift=-1.3ex]frame.north west) {#3};},
+    ##1}}
+\calloutbox{aibox}{人工智能中的应用}{\faRobot}{accent}
+\calloutbox{note}{注意}{\faInfoCircle}{blue!55!black}
+\calloutbox{tip}{提示}{\faLightbulb[regular]}{green!45!black}
+\calloutbox{warning}{警告}{\faExclamationTriangle}{orange!80!black}
+
+% ---------------------------------------------------------------
+% 代码列表（Python）
+% ---------------------------------------------------------------
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\bfseries,
+  commentstyle=\color{gray!70!black}\itshape,
+  stringstyle=\color{accent!80!black},
+  backgroundcolor=\color{codebg},
+  frame=none, framesep=0pt,
+  xleftmargin=0.6em, xrightmargin=0.6em,
+  framexleftmargin=0.6em, framexrightmargin=0.6em,
+  framextopmargin=0.8ex, framexbottommargin=0.8ex,
+  aboveskip=2ex, belowskip=2ex,
+  breaklines=true, showstringspaces=false,
+  columns=fullflexible, keepspaces=true,
+  upquote=true,
+}
+
+% ---------------------------------------------------------------
+% 记号
+% ---------------------------------------------------------------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\vect}[1]{\bm{#1}}
+\newcommand{\dom}{\operatorname{dom}}
+\newcommand{\epi}{\operatorname{epi}}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}

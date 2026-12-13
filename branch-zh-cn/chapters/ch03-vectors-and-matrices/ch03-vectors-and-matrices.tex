@@ -1,0 +1,1622 @@
+\chapter{向量与矩阵}
+\label{chap:ch03}
+
+% 本章目标：向量作为数据、参数与嵌入的通用格式；内积作为对齐程度的度量；
+% 矩阵作为把向量移来移去的函数。
+
+模型触及的一切都以数的数组存储。一张输入图像、一个词、一层的权重以及损
+失的梯度，都是向量或矩阵；神经网络执行的几乎每个操作都由本章的两个概念
+构成：两个向量的内积，以及矩阵与向量的乘积。我们假设你以前见过向量与矩
+阵，因此不再从零构建它们，而是聚焦于如何读懂它们以及它们做什么。
+
+\section{向量与内积}
+\label{sec:ch03-vectors}
+
+\subsection{无处不在的向量}
+\label{sec:ch03-examples}
+
+$\R^n$ 中的一个向量是 $n$ 个实数的有序列表。我们把向量写成列，
+\[
+  \vect{x} =
+  \begin{bmatrix} x_1 \\ x_2 \\ \vdots \\ x_n \end{bmatrix},
+\]
+并在行文中为节省空间写成 $\vect{x} = (x_1, \dots, x_n)$。
+\emph{转置} $\vect{x}^\top = [\, x_1 \ x_2 \ \cdots \ x_n \,]$ 是写成行的同
+一批数。长度相同的向量逐分量相加，乘以数 $c$ 则缩放每个分量：
+$\vect{x} + \vect{y} = (x_1 + y_1, \dots, x_n + y_n)$ 与
+$c\vect{x} = (c x_1, \dots, c x_n)$。
+
+让向量有用的不是定义，而是有多少不同的东西能装进它。
+\Cref{tab:ch03-vectors} 列出了贯穿本书的向量。
+
+\begin{table}[ht]
+  \centering
+  \caption{机器学习中的一些向量。}
+  \label{tab:ch03-vectors}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    对象 & 空间 & 分量 \\
+    \midrule
+    一栋待售房屋 & $\R^3$ & 面积、卧室数、房龄 \\
+    一张 $28 \times 28$ 灰度图 & $\R^{784}$ & 像素亮度 \\
+    一个词嵌入 & $\R^{768}$ & 学习到的坐标 \\
+    一个 $10$ 类上的分布 & $\Delta_{10} \subset \R^{10}$
+      & 类别概率 \\
+    模型的参数 & $\R^{d}$ & 权重与偏置 \\
+    损失的梯度 & $\R^{d}$ & 每个参数一个偏导数 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+其中有几个值得细看。
+
+\paragraph{特征向量。}
+一栋面积 $120$ 平方米、有 $3$ 间卧室、房龄 $15$ 年的房子变成
+$\vect{x} = (120, 3, 15)$。每个分量是一个\emph{特征}，顺序是我们必须保持
+固定的约定：第二个分量总是指卧室数。各种表格数据都以这种方式存储。
+
+\paragraph{图像。}
+一张手写数字的 $28 \times 28$ 灰度图有 $784$ 个像素。逐行读取它们得到
+$\R^{784}$ 中的一个向量。这个向量遗忘了哪些像素曾是邻居，这也是卷积网络
+——它保持网格——比只看扁平向量的模型在图像上表现更好的一个原因。
+
+\paragraph{嵌入。}
+语言模型无法直接对单词“cat”做算术，于是它为它查一个学习到的向量，即其
+\emph{嵌入}（embedding）。典型模型每个 token 使用几百到几千个分量。没有
+单个分量具有人类可读的含义；重要的是整个集合的几何，在其中相关的词最终
+指向相似的方向。内积正是我们度量这一点的方式。
+
+\paragraph{参数与梯度。}
+在 \Cref{chap:ch02} 中，梯度 $\nabla L(\vect{\theta})$ 每个参数一个分量，
+因此它生活在与参数向量 $\vect{\theta}$ 相同的空间 $\R^d$ 中。这正是更新
+$\vect{\theta} - \eta \nabla L(\vect{\theta})$ 有意义的原因：它是从一个同
+长度的向量中减去一个缩放后的向量。
+
+\subsection{内积}
+\label{sec:ch03-inner-product}
+
+\begin{definition}[内积]
+  \label{def:inner-product}
+  向量 $\vect{x}, \vect{y} \in \R^n$ 的\emph{内积}（或\emph{点积}）是数
+  \[
+    \vect{x}^\top \vect{y} = x_1 y_1 + x_2 y_2 + \dots + x_n y_n
+    = \sum_{i=1}^n x_i y_i .
+  \]
+\end{definition}
+
+对应分量相乘再相加。其他常见记号有 $\vect{x} \cdot \vect{y}$ 与
+$\langle \vect{x}, \vect{y} \rangle$；我们用 $\vect{x}^\top \vect{y}$，因为
+它是本章后面矩阵乘积的特例：行乘列。例如，取 $\vect{x} = (3, 1)$ 与
+$\vect{y} = (1, 2)$，
+\[
+  \vect{x}^\top \vect{y} = 3 \cdot 1 + 1 \cdot 2 = 5 .
+\]
+
+内积遵循熟悉的乘法规则。对同长度的所有向量 $\vect{x}, \vect{y}, \vect{z}$
+与所有数 $c$：
+\begin{itemize}
+  \item 它是\emph{对称}的：$\vect{x}^\top \vect{y} = \vect{y}^\top
+    \vect{x}$；
+  \item 它对每个自变量\emph{线性}：
+    $\vect{x}^\top (\vect{y} + \vect{z}) = \vect{x}^\top \vect{y} +
+    \vect{x}^\top \vect{z}$ 且 $\vect{x}^\top (c \vect{y}) =
+    c\, \vect{x}^\top \vect{y}$；
+  \item 它是\emph{正}的：$\vect{x}^\top \vect{x} = x_1^2 + \dots +
+    x_n^2 \ge 0$，且仅当 $\vect{x} = \vect{0}$ 时取等。
+\end{itemize}
+
+最后一个性质说的是，向量与自身的内积是平方和，由勾股定理即其长度的平方
+。
+
+\begin{definition}[范数]
+  \label{def:norm}
+  $\vect{x} \in \R^n$ 的\emph{范数}（或\emph{长度}）是
+  \[
+    \|\vect{x}\| = \sqrt{\vect{x}^\top \vect{x}}
+    = \sqrt{x_1^2 + \dots + x_n^2} .
+  \]
+  满足 $\|\vect{x}\| = 1$ 的向量是\emph{单位向量}。
+\end{definition}
+
+两点之间的距离是它们之差的范数，$\|\vect{x} - \vect{y}\|$，也就是出现在
+\Cref{chap:ch01} 的强凸条件中的那个量。把任何非零向量除以它的范数，得到
+指向同一方向的单位向量 $\vect{x} / \|\vect{x}\|$；这称为对 $\vect{x}$ 做
+\emph{归一化}。
+
+\subsection{内积的几何}
+\label{sec:ch03-geometry}
+
+内积不仅仅是一个方便的公式。它度量两个向量在多大程度上指向同一方向。
+
+\begin{proposition}[夹角公式]
+  \label{prop:ch03-angle}
+  若 $\theta$ 是非零向量 $\vect{x}$ 与 $\vect{y}$ 之间的夹角，则
+  \begin{equation}
+    \vect{x}^\top \vect{y} = \|\vect{x}\| \, \|\vect{y}\| \cos \theta .
+    \label{eq:ch03-angle}
+  \end{equation}
+\end{proposition}
+
+\begin{proof}
+  向量 $\vect{x}$、$\vect{y}$ 与 $\vect{x} - \vect{y}$ 构成一个三角形。用
+  上面的规则展开，
+  \[
+    \|\vect{x} - \vect{y}\|^2
+    = (\vect{x} - \vect{y})^\top (\vect{x} - \vect{y})
+    = \|\vect{x}\|^2 + \|\vect{y}\|^2 - 2\, \vect{x}^\top \vect{y} .
+  \]
+  同一三角形的余弦定理说 $\|\vect{x} - \vect{y}\|^2 = \|\vect{x}\|^2 +
+  \|\vect{y}\|^2 - 2 \|\vect{x}\| \, \|\vect{y}\| \cos \theta$。二者比较即
+  得公式。
+\end{proof}
+
+对 $\vect{x} = (3, 1)$ 与 $\vect{y} = (1, 2)$，有 $\|\vect{x}\| =
+\sqrt{10}$、$\|\vect{y}\| = \sqrt{5}$，于是
+\[
+  \cos \theta = \frac{5}{\sqrt{10} \sqrt{5}} = \frac{1}{\sqrt 2},
+  \qquad \theta = 45^\circ ,
+\]
+如 \Cref{fig:ch03-angle} 所示。
+
+由于 $\cos \theta$ 介于 $-1$ 与 $1$ 之间，内积的符号告诉我们两个方向之间
+的大致关系（\Cref{fig:ch03-sign}）：
+\begin{itemize}
+  \item $\vect{x}^\top \vect{y} > 0$：夹角小于 $90^\circ$，向量大致指向同
+    一方向；
+  \item $\vect{x}^\top \vect{y} = 0$：向量垂直，即\emph{正交}；
+  \item $\vect{x}^\top \vect{y} < 0$：夹角大于 $90^\circ$，向量大致指向相
+    反方向。
+\end{itemize}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=1.15, >=stealth]
+    \draw[gray!30] (-0.4,-0.4) grid (3.4,2.4);
+    \draw[->, gray!70] (-0.4,0) -- (3.5,0);
+    \draw[->, gray!70] (0,-0.4) -- (0,2.5);
+    % projection of y onto x
+    \draw[dashed, gray!70!black] (1,2) -- (1.5,0.5);
+    \draw[gray!70!black] (1.358,0.453) -- (1.311,0.595) -- (1.453,0.642);
+    \draw[line width=2.2pt, green!45!black, opacity=0.6] (0,0) -- (1.5,0.5);
+    % angle
+    \draw[thick] (18.43:0.7) arc[start angle=18.43, end angle=63.43,
+      radius=0.7];
+    \node at (41:0.95) {$\theta$};
+    % vectors
+    \draw[->, very thick, blue!60!black] (0,0) -- (3,1)
+      node[right] {$\vect{x} = (3, 1)$};
+    \draw[->, very thick, orange!85!black] (0,0) -- (1,2)
+      node[above] {$\vect{y} = (1, 2)$};
+    \node[green!35!black, anchor=north west, font=\small, fill=white, inner sep=1pt] at (1.45,0.3)
+      {$\operatorname{proj}_{\vect{x}} \vect{y} = (1.5, 0.5)$};
+  \end{tikzpicture}
+  \caption{向量 $\vect{x} = (3, 1)$ 与 $\vect{y} = (1, 2)$ 以 $45^\circ$ 相
+    交，因为 $\vect{x}^\top \vect{y} = 5 = \sqrt{10}\sqrt{5} \cos 45^\circ$
+    。从 $\vect{y}$ 向过 $\vect{x}$ 的直线作垂线得到投影（绿色），其长度
+    为 $\vect{x}^\top \vect{y} / \|\vect{x}\| = 5 / \sqrt{10}$。}
+  \label{fig:ch03-angle}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=0.95, >=stealth]
+    \foreach \shift/\vx/\vy/\lab/\sgn in {
+        0/1.3/1.3/{(a) 锐角}/{$\vect{x}^\top \vect{y} > 0$},
+        4.2/0/1.8/{(b) 直角}/{$\vect{x}^\top \vect{y} = 0$},
+        8.4/-1.3/1.3/{(c) 钝角}/{$\vect{x}^\top \vect{y} < 0$}} {
+      \begin{scope}[xshift=\shift cm]
+        \draw[->, very thick, blue!60!black] (0,0) -- (2,0)
+          node[right] {$\vect{x}$};
+        \draw[->, very thick, orange!85!black] (0,0) -- (\vx,\vy)
+          node[above] {$\vect{y}$};
+        \fill (0,0) circle (1.2pt);
+        \node[font=\small] at (0.6,-0.55) {\lab};
+        \node[font=\small] at (0.6,-1.05) {\sgn};
+      \end{scope}
+    }
+    \draw[gray!70!black] (4.2,0.2) -- (4.4,0.2) -- (4.4,0);
+  \end{tikzpicture}
+  \caption{内积的符号只取决于向量之间的夹角。}
+  \label{fig:ch03-sign}
+\end{figure}
+
+\paragraph{投影。}
+若 $\vect{u}$ 是单位向量，\cref{eq:ch03-angle} 简化为
+$\vect{u}^\top \vect{y} = \|\vect{y}\| \cos \theta$，即 $\vect{y}$ 在过
+$\vect{u}$ 的直线上投下的影子的带符号长度。影子本身是向量
+\[
+  \operatorname{proj}_{\vect{u}} \vect{y} = (\vect{u}^\top \vect{y})\,
+  \vect{u},
+  \qquad\text{或，对任意非零 } \vect{x},\qquad
+  \operatorname{proj}_{\vect{x}} \vect{y}
+  = \frac{\vect{x}^\top \vect{y}}{\vect{x}^\top \vect{x}}\, \vect{x} .
+\]
+在 \Cref{fig:ch03-angle} 中这是 $\tfrac{5}{10}(3, 1) = (1.5, 0.5)$。因此与
+单位向量的内积回答了“$\vect{y}$ 在这个方向上延伸多远？”这个问题。这一
+解读在 \Cref{sec:ch03-matvec} 中回归，那里矩阵的每一行都对输入提出这个问
+题。
+
+\paragraph{柯西--施瓦茨不等式。}
+因为 $|\cos \theta| \le 1$，\cref{eq:ch03-angle} 也给出一个我们将反复使用
+的界：
+\begin{equation}
+  |\vect{x}^\top \vect{y}| \le \|\vect{x}\| \, \|\vect{y}\| ,
+  \label{eq:ch03-cauchy-schwarz}
+\end{equation}
+且仅当一个向量是另一个的倍数时取等。在 $\R^2$ 与 $\R^3$ 中夹角是我们可以
+画出的东西。在 $\R^{768}$ 中我们不能，于是把公式反过来，\emph{定义}两个
+向量之间的夹角为 $\cos \theta = \vect{x}^\top \vect{y} / (\|\vect{x}\| \,
+\|\vect{y}\|)$。可在任意维代数地证明的柯西--施瓦茨不等式，保证了该比值落
+在 $[-1, 1]$ 内，因此是某个角的余弦。
+
+这也补全了 \Cref{chap:ch02} 中关于梯度指向上坡的论证：在所有单位方向
+$\vect{u}$ 中，当 $\vect{u}$ 沿 $\nabla f(\vect{x})$ 方向时变化率
+$\nabla f(\vect{x})^\top \vect{u}$ 最大，此时它等于 $\|\nabla f(\vect{x})\|$。
+
+\subsection{人工智能中的内积}
+\label{sec:ch03-inner-ai}
+
+机器学习中最常见的三种计算都是内积。
+
+\paragraph{加权和。}
+线性模型用权重向量 $\vect{w}$ 与偏置 $b$ 对输入 $\vect{x}$ 打分：
+\[
+  \hat{y} = \vect{w}^\top \vect{x} + b = w_1 x_1 + \dots + w_n x_n + b .
+\]
+每个权重说明其特征有多重要。对房屋 $\vect{x} = (120, 3, 15)$ 与权重
+$\vect{w} = (3, 10, -1)$（以每平方米、每间卧室、每房龄年的千美元计），
+$\vect{w}^\top \vect{x} = 360 + 30 - 15 = 375$。取基准价 $b = 50$，模型预
+测 $\$425{,}000$。\Cref{chap:ch01} 的感知机与逻辑回归正是对这一个数施加
+符号函数与 sigmoid，神经网络的每个神经元也是如此。
+
+\paragraph{余弦相似度。}
+比较两个嵌入时，我们通常关心它们的方向而非长度。\emph{余弦相似度}
+\[
+  \cos(\vect{x}, \vect{y})
+  = \frac{\vect{x}^\top \vect{y}}{\|\vect{x}\| \, \|\vect{y}\|}
+\]
+是归一化向量的内积。对指向同一方向的向量为 $1$，对正交向量为 $0$，对相
+反向量为 $-1$。
+
+\begin{example}
+  \label{ex:ch03-cosine}
+  假设一个模型学到了如下（虚构的、四维的）嵌入：
+  \[
+    \vect{e}_{\text{cat}} = (0.8, 0.6, 0.1, 0.2), \quad
+    \vect{e}_{\text{dog}} = (0.7, 0.7, 0.2, 0.1), \quad
+    \vect{e}_{\text{car}} = (0.1, 0.0, 0.9, 0.4).
+  \]
+  三者的范数都接近 $1$。内积为
+  \[
+    \vect{e}_{\text{cat}}^\top \vect{e}_{\text{dog}} = 1.02, \qquad
+    \vect{e}_{\text{cat}}^\top \vect{e}_{\text{car}} = 0.25, \qquad
+    \vect{e}_{\text{dog}}^\top \vect{e}_{\text{car}} = 0.29,
+  \]
+  除以范数得到余弦相似度 $0.98$、$0.25$ 与 $0.29$。“cat”与“dog”指向近
+  乎相同的方向，相距约 $11^\circ$，而“car”指向别处，与“cat”约
+  $76^\circ$。
+\end{example}
+
+\paragraph{注意力分数。}
+在 Transformer 中，每个 token 产生一个\emph{查询}（query）向量
+$\vect{q}$ 与一个\emph{键}（key）向量 $\vect{k}$，而决定一个 token 对另一
+个关注多少的分数正是内积 $\vect{q}^\top \vect{k}$。指向同一方向的查询与键
+产生一个大分数。这一个操作就是注意力的核心。
+
+\begin{aibox}
+  搜索引擎与检索增强生成（RAG）系统~\cite{lewis2020rag} 把数百万文档存为
+  嵌入向量。为了回答一个查询，它们把查询也嵌入，并返回余弦相似度最高的文
+  档。大多数系统在存储时把每个向量归一化为单位长度，使余弦相似度变成普通
+  的内积，即硬件能大规模运行的最廉价操作。
+\end{aibox}
+
+\subsection{代码实现：内积}
+\label{sec:ch03-inner-code}
+
+在 NumPy 中，\texttt{@} 运算符计算两个一维数组的内积，
+\texttt{np.linalg.norm} 计算范数：
+
+\begin{lstlisting}
+import numpy as np
+
+x = np.array([3.0, 1.0])
+y = np.array([1.0, 2.0])
+
+x @ y                              # 5.0，同 np.dot(x, y)
+np.linalg.norm(x)                  # 3.1623 = sqrt(10)
+
+def cosine(x, y):
+    return x @ y / (np.linalg.norm(x) * np.linalg.norm(y))
+
+np.degrees(np.arccos(cosine(x, y)))   # 45.0
+(x @ y) / (x @ x) * x              # y 到 x 的投影：[1.5, 0.5]
+\end{lstlisting}
+
+\Cref{ex:ch03-cosine} 的嵌入：
+
+\begin{lstlisting}
+cat = np.array([0.8, 0.6, 0.1, 0.2])
+dog = np.array([0.7, 0.7, 0.2, 0.1])
+car = np.array([0.1, 0.0, 0.9, 0.4])
+
+cosine(cat, dog)                   # 0.981
+cosine(cat, car)                   # 0.246
+\end{lstlisting}
+
+避免用 Python 循环写求和。\texttt{x @ y} 在编译代码中运行，对有数千分量
+的向量，它比 \texttt{sum(a * b for a, b in zip(x, y))} 快数百倍。
+
+\section{作为向量集合的矩阵}
+\label{sec:ch03-matrices}
+
+\subsection{行与列}
+\label{sec:ch03-rows-cols}
+
+一个 $m \times n$ 矩阵 $A \in \R^{m \times n}$ 是 $m$ 行 $n$ 列的矩形数组
+；其第 $i$ 行第 $j$ 列的元素是 $a_{ij}$。顺序总是行在前：一个 $3 \times
+4$ 矩阵高 $3$ 行、宽 $4$ 列。
+
+数的网格容易写下，但更有用的读法是把矩阵看成一叠向量。有两种切分方式
+（\Cref{fig:ch03-rows-cols}）。
+\begin{itemize}
+  \item \emph{按列}：$A$ 是 $\R^m$ 中并排放置的 $n$ 个向量，
+    \[
+      A =
+      \begin{bmatrix}
+        | & | & & | \\
+        \vect{a}_1 & \vect{a}_2 & \cdots & \vect{a}_n \\
+        | & | & & |
+      \end{bmatrix}.
+    \]
+  \item \emph{按行}：$A$ 是 $\R^n$ 中叠放在彼此之上的 $m$ 个向量，每个写
+    成一行，
+    \[
+      A =
+      \begin{bmatrix}
+        \text{---} & \vect{r}_1^\top & \text{---} \\
+        \text{---} & \vect{r}_2^\top & \text{---} \\
+        & \vdots & \\
+        \text{---} & \vect{r}_m^\top & \text{---}
+      \end{bmatrix}.
+    \]
+\end{itemize}
+两种都描述同一批数：行 $\vect{r}_i$ 的第 $j$ 个分量与列 $\vect{a}_j$ 的第
+$i$ 个分量都是 $a_{ij}$。例如，
+\[
+  A =
+  \begin{bmatrix}
+    2 & -1 & 0 \\
+    1 & 1 & 4
+  \end{bmatrix}
+\]
+在 $\R^2$ 中有列 $\vect{a}_1 = (2, 1)$、$\vect{a}_2 = (-1, 1)$、
+$\vect{a}_3 = (0, 4)$，在 $\R^3$ 中有行 $\vect{r}_1 = (2, -1, 0)$、
+$\vect{r}_2 = (1, 1, 4)$。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[x=0.95cm, y=0.62cm]
+    % highlighted row 2 and column 3
+    \fill[blue!12] (0,-2) rectangle (4,-1);
+    \fill[orange!22] (2,-3) rectangle (3,0);
+    \fill[blue!12!orange!35] (2,-2) rectangle (3,-1);
+    \foreach \i in {1,2,3} {
+      \foreach \j in {1,...,4} {
+        \node[font=\small] at (\j-0.5, -\i+0.5) {$a_{\i\j}$};
+      }
+    }
+    % brackets
+    \draw[thick] (0.1,0.1) -- (-0.05,0.1) -- (-0.05,-3.1) -- (0.1,-3.1);
+    \draw[thick] (3.9,0.1) -- (4.05,0.1) -- (4.05,-3.1) -- (3.9,-3.1);
+    \draw[<-, blue!60!black] (4.2,-1.5) -- (5,-1.5)
+      node[right] {行 $\vect{r}_2^\top$，$\R^4$ 中的向量};
+    \draw[<-, orange!85!black] (2.5,-3.2) -- (2.5,-3.9)
+      node[below] {列 $\vect{a}_3$，$\R^3$ 中的向量};
+  \end{tikzpicture}
+  \caption{一个 $3 \times 4$ 矩阵的两种读法：作为 $\R^4$ 中的三个行向量，
+    或作为 $\R^3$ 中的四个列向量。第 $2$ 行与第 $3$ 列共享元素 $a_{23}$。}
+  \label{fig:ch03-rows-cols}
+\end{figure}
+
+\emph{转置} $A^\top \in \R^{n \times m}$ 交换这两种视角：其第 $i$ 行第 $j$
+列的元素是 $a_{ji}$，因此 $A^\top$ 的行是 $A$ 的列，反之亦然。列向量
+$\vect{x} \in \R^n$ 是一个 $n \times 1$ 矩阵，其转置 $\vect{x}^\top$ 是一
+个 $1 \times n$ 矩阵，也就是我们一直用来表示行的记号。
+
+\subsection{人工智能中的矩阵}
+\label{sec:ch03-matrices-ai}
+
+哪种视角自然取决于矩阵存储的是什么。
+
+\paragraph{数据矩阵。}
+一个有 $N$ 个样本、每个 $d$ 个特征的数据集存为一个 $N \times d$ 矩阵
+$X$，其行是样本。四栋房屋给出
+\[
+  X =
+  \begin{bmatrix}
+    120 & 3 & 15 \\
+    85 & 2 & 40 \\
+    200 & 4 & 5 \\
+    60 & 1 & 30
+  \end{bmatrix}
+  \begin{matrix}
+    \leftarrow \text{房屋 1} \\
+    \leftarrow \text{房屋 2} \\
+    \leftarrow \text{房屋 3} \\
+    \leftarrow \text{房屋 4}
+  \end{matrix}
+\]
+这里行视角给出各栋房屋，列视角给出特征：第一列 $(120, 85, 200, 60)$ 列出
+了数据集中的每个面积。诸如把特征标准化为均值 $0$ 方差 $1$ 之类的预处理步
+骤作用于列；模型的预测作用于行。
+
+\paragraph{权重矩阵。}
+神经网络中把 $n$ 个输入映射到 $m$ 个输出的一层持有一个 $m \times n$ 权重
+矩阵 $W$。它的行 $\vect{w}_i^\top$ 是输出 $i$ 的权重向量，即
+\Cref{sec:ch03-inner-ai} 中加权和 $\vect{w}^\top \vect{x} + b$ 的
+$\vect{w}$。一层就是读取同一输入的 $m$ 个线性模型，堆成一个矩阵。
+
+\paragraph{嵌入表。}
+一个词表有 $V$ 个 token、嵌入在 $\R^d$ 中的语言模型把它们存为一个
+$V \times d$ 矩阵 $E$。第 $i$ 行是 token $i$ 的嵌入，“查”一个 token 就是
+读它的行。取 $V = 50{,}000$ 与 $d = 768$，这一个矩阵就容纳约 $3800$ 万个
+参数。
+
+\paragraph{图像。}
+灰度图是像素亮度值的矩阵，行列与图片的行列对应。彩色图是三个这样的矩阵
+，红、绿、蓝各一个。
+
+\subsection{代码实现：形状、行与列}
+\label{sec:ch03-matrix-code}
+
+NumPy 矩阵是二维数组。它的 \texttt{shape} 是 (行, 列) 对，索引也遵循同样
+的顺序：
+
+\begin{lstlisting}
+X = np.array([[120, 3, 15],
+              [ 85, 2, 40],
+              [200, 4,  5],
+              [ 60, 1, 30]])
+
+X.shape            # (4, 3)：4 栋房屋，3 个特征
+X[1]               # 第 1 行，房屋 2：[85, 2, 40]
+X[:, 0]            # 第 0 列，面积：[120, 85, 200, 60]
+X[2, 1]            # 房屋 3，卧室数：4
+X.T.shape          # (3, 4)
+X[:, 0].mean()     # 平均面积：116.25
+X.mean(axis=0)     # 每列的均值：[116.25, 2.5, 22.5]
+\end{lstlisting}
+
+NumPy 从 $0$ 计数，因此 \texttt{X[1]} 是第二行。参数 \texttt{axis=0} 意为
+“坍缩行”：沿每列向下取均值，每个特征给一个数。弄错轴是数据代码中最常见
+的 bug 之一，而在每一步之后检查 \texttt{.shape} 是抓住它最廉价的方法。
+
+\section{作为线性变换的矩阵--向量乘法}
+\label{sec:ch03-matvec}
+
+\subsection{计算 \texorpdfstring{$A\vect{x}$}{Ax} 的两种方法}
+\label{sec:ch03-two-views}
+
+一个 $m \times n$ 矩阵 $A$ 可以乘一个向量 $\vect{x} \in \R^n$，结果
+$A\vect{x}$ 是 $\R^m$ 中的向量。切分 $A$ 的两种方式给出两种计算方法，两者
+都值得知道。
+
+\paragraph{行视角：内积。}
+$A\vect{x}$ 的第 $i$ 个分量是第 $i$ 行与 $\vect{x}$ 的内积：
+\begin{equation}
+  A\vect{x} =
+  \begin{bmatrix}
+    \vect{r}_1^\top \vect{x} \\ \vdots \\ \vect{r}_m^\top \vect{x}
+  \end{bmatrix},
+  \qquad
+  (A\vect{x})_i = \sum_{j=1}^n a_{ij} x_j .
+  \label{eq:ch03-row-view}
+\end{equation}
+
+\paragraph{列视角：列的线性组合。}
+同一个向量是 $A$ 的列的加权和，以 $\vect{x}$ 的分量为权重：
+\begin{equation}
+  A\vect{x} = x_1 \vect{a}_1 + x_2 \vect{a}_2 + \dots + x_n \vect{a}_n .
+  \label{eq:ch03-col-view}
+\end{equation}
+
+像这样的缩放向量之和称为\emph{线性组合}。两个公式把同样的乘积 $a_{ij}
+x_j$ 相加，只是分组不同：行视角沿每行求和，列视角把整列相加。
+
+\begin{example}
+  \label{ex:ch03-matvec}
+  设
+  \[
+    A =
+    \begin{bmatrix} 2 & -1 \\ 1 & 1 \end{bmatrix},
+    \qquad
+    \vect{x} = \begin{bmatrix} 1 \\ 2 \end{bmatrix}.
+  \]
+  按行，$A\vect{x} = (2 \cdot 1 + (-1) \cdot 2,\ 1 \cdot 1 + 1 \cdot 2) =
+  (0, 3)$。按列，
+  \[
+    A\vect{x} = 1 \begin{bmatrix} 2 \\ 1 \end{bmatrix}
+      + 2 \begin{bmatrix} -1 \\ 1 \end{bmatrix}
+    = \begin{bmatrix} 0 \\ 3 \end{bmatrix}.
+  \]
+  \Cref{fig:ch03-col-view} 画出列视角：沿第一列走一次，再沿第二列走两次。
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=0.85, >=stealth]
+    \draw[gray!30] (-2.4,-0.4) grid (3.4,3.4);
+    \draw[->, gray!70] (-2.4,0) -- (3.5,0);
+    \draw[->, gray!70] (0,-0.4) -- (0,3.5);
+    \draw[->, thick, orange!85!black, opacity=0.45] (0,0) -- (-1,1)
+      node[left, opacity=1] {$\vect{a}_2$};
+    \draw[->, very thick, blue!60!black] (0,0) -- (2,1);
+    \node[blue!60!black, anchor=north west, font=\small, fill=white, inner sep=1pt] at (1.1,0.35)
+      {$x_1 \vect{a}_1 = 1 \cdot (2, 1)$};
+    \draw[->, very thick, orange!85!black] (2,1) -- (0,3);
+    \node[orange!85!black, anchor=south west, font=\small, fill=white, inner sep=1pt] at (1.15,2.1)
+      {$x_2 \vect{a}_2 = 2 \cdot (-1, 1)$};
+    \draw[->, very thick, green!45!black] (0,0) -- (0,3)
+      node[above left] {$A\vect{x} = (0, 3)$};
+  \end{tikzpicture}
+  \caption{\Cref{ex:ch03-matvec} 中 $A\vect{x}$ 的列视角。结果是 $x_1 = 1$
+    份第一列之后跟 $x_2 = 2$ 份第二列。}
+  \label{fig:ch03-col-view}
+\end{figure}
+
+每种视角回答不同的问题。行视角解释每个\emph{输出}是什么：分量 $i$ 度量
+$\vect{x}$ 沿第 $i$ 行方向延伸多远，即 \Cref{sec:ch03-geometry} 的投影概
+念。列视角解释哪些输出是\emph{可能}的：无论 $\vect{x}$ 是什么，$A\vect{x}$
+都是 $A$ 的列的某种组合。
+
+对房屋数据，$\vect{w} = (3, 10, -1)$ 时 $X\vect{w}$ 的行视角计算每栋房屋
+的分数，
+\[
+  X\vect{w} =
+  \begin{bmatrix}
+    120 & 3 & 15 \\
+    85 & 2 & 40 \\
+    200 & 4 & 5 \\
+    60 & 1 & 30
+  \end{bmatrix}
+  \begin{bmatrix} 3 \\ 10 \\ -1 \end{bmatrix}
+  = \begin{bmatrix} 375 \\ 235 \\ 635 \\ 160 \end{bmatrix},
+\]
+因此一次矩阵--向量乘积为整个数据集打分。列视角把同一乘积读作
+$3 \times \text{面积} + 10 \times \text{卧室数} - 1 \times \text{房龄}$，即
+特征列的加权和。
+
+形状必须匹配：$A$ 的列数必须等于 $\vect{x}$ 的长度，结果的元素个数等于
+$A$ 的行数。把形状写在乘积下方会有所帮助，
+\[
+  \underbrace{A}_{m \times n} \; \underbrace{\vect{x}}_{n}
+  = \underbrace{A\vect{x}}_{m} ,
+\]
+其中内部维度 $n$ 相互抵消。
+
+\subsection{线性变换}
+\label{sec:ch03-linear-maps}
+
+固定 $A$ 并让 $\vect{x}$ 变化，就把矩阵变成了从 $\R^n$ 到 $\R^m$ 的函数
+$T(\vect{x}) = A\vect{x}$。因为内积是线性的，这个函数有两个特殊性质。
+
+\begin{definition}[线性变换]
+  \label{def:linear-map}
+  若函数 $T\colon \R^n \to \R^m$ 对所有 $\vect{x}, \vect{y} \in \R^n$ 与所
+  有数 $c$ 满足
+  \[
+    T(\vect{x} + \vect{y}) = T(\vect{x}) + T(\vect{y})
+    \qquad\text{且}\qquad
+    T(c\vect{x}) = c\, T(\vect{x}) ,
+  \]
+  则称 $T$ 是\emph{线性变换}。
+\end{definition}
+
+用话说：对和做变换得到变换后向量之和，在变换之前或之后缩放结果相同。每
+个矩阵都定义一个线性变换，因为 $A(\vect{x} + \vect{y}) = A\vect{x} +
+A\vect{y}$ 与 $A(c\vect{x}) = c A\vect{x}$ 由行视角逐分量推出。
+
+反过来则使矩阵如此核心：每个线性变换都是乘以某个矩阵，且这个矩阵很容易
+找到。用 $\vect{e}_j$ 记第 $j$ 个分量为 $1$、其余为 $0$ 的\emph{标准基向
+量}。任何 $\vect{x}$ 都是组合 $x_1 \vect{e}_1 + \dots + x_n \vect{e}_n$，
+因此由线性性
+\[
+  T(\vect{x}) = x_1 T(\vect{e}_1) + \dots + x_n T(\vect{e}_n) .
+\]
+与列视角~\eqref{eq:ch03-col-view} 比较，这正是以
+$T(\vect{e}_1), \dots, T(\vect{e}_n)$ 为列的矩阵的 $A\vect{x}$。等价地，
+$A\vect{e}_j = \vect{a}_j$：乘第 $j$ 个基向量就挑出第 $j$ 列。这给出一条
+实用规则。
+
+\begin{tip}
+  矩阵的列是标准基向量的像。要理解一个 $2 \times 2$ 矩阵对平面做什么，看
+  它把 $\vect{e}_1 = (1, 0)$ 与 $\vect{e}_2 = (0, 1)$ 送到哪里；要构造一个
+  执行给定变换的矩阵，写下 $\vect{e}_1$ 与 $\vect{e}_2$ 应去之处并用作列。
+\end{tip}
+
+\begin{example}
+  \label{ex:ch03-transform-vector}
+  设
+  \[
+    A = \begin{bmatrix} 1 & -1 \\ 1 & 1 \end{bmatrix},
+    \qquad
+    \vect{x} = \begin{bmatrix} 2 \\ 1 \end{bmatrix}.
+  \]
+  列告诉我们基向量去了哪里：$A\vect{e}_1 = (1, 1)$ 与 $A\vect{e}_2 = (-1,
+  1)$。由于 $\vect{x} = 2\vect{e}_1 + \vect{e}_2$，线性性给出
+  \[
+    A\vect{x} = 2 A\vect{e}_1 + A\vect{e}_2
+    = 2 \begin{bmatrix} 1 \\ 1 \end{bmatrix}
+      + \begin{bmatrix} -1 \\ 1 \end{bmatrix}
+    = \begin{bmatrix} 1 \\ 3 \end{bmatrix},
+  \]
+  与行视角一致：$(1 \cdot 2 - 1 \cdot 1,\ 1 \cdot 2 + 1 \cdot 1) = (1, 3)$
+  。\Cref{fig:ch03-transform-vector} 展示了这个变换。到达 $\vect{x}$ 的方法
+  ——沿 $\vect{e}_1$ 两步、沿 $\vect{e}_2$ 一步——原封不动地搬过去：
+  $A\vect{x}$ 是沿 $A\vect{e}_1$ 两步、沿 $A\vect{e}_2$ 一步。网格也随之搬
+  过去，因此 $\vect{x}$ 与 $A\vect{x}$ 位于各自网格的同一个角上。这个 $A$
+  把平面旋转 $45^\circ$ 并拉伸 $\sqrt{2}$ 倍，因此 $\|A\vect{x}\| =
+  \sqrt{10} = \sqrt{2}\,\|\vect{x}\|$。
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=0.8, >=stealth]
+    % Before: the standard grid
+    \begin{scope}
+      \draw[gray!30] (-1.5,-0.5) grid (3.5,3.5);
+      \draw[->, gray!70] (-1.5,0) -- (3.6,0);
+      \draw[->, gray!70] (0,-0.5) -- (0,3.6);
+      \draw[->, very thick, blue!60!black] (0,0) -- (1,0)
+        node[below, font=\small] {$\vect{e}_1$};
+      \draw[->, very thick, orange!85!black] (0,0) -- (0,1)
+        node[left, font=\small] {$\vect{e}_2$};
+      \draw[dashed, blue!60!black] (1,0) -- (2,0);
+      \draw[dashed, orange!85!black] (2,0) -- (2,1);
+      \draw[->, very thick, green!45!black] (0,0) -- (2,1)
+        node[above left, font=\small] {$\vect{x} = (2, 1)$};
+      \fill (2,1) circle (1.5pt);
+      \node[font=\small] at (1,-1.2) {之前};
+    \end{scope}
+    % The map
+    \draw[->, thick] (4,1.5) -- (5.4,1.5) node[midway, above] {$A$};
+    % After: the transformed grid
+    \begin{scope}[xshift=7.4cm]
+      \begin{scope}
+        \clip (-1.5,-0.5) rectangle (3.5,3.5);
+        \foreach \k in {-4,...,4} {
+          \draw[blue!20] ({\k-4},{\k+4}) -- ({\k+4},{\k-4}) ;
+          \draw[blue!20] ({-\k-4},{\k-4}) -- ({-\k+4},{\k+4});
+        }
+      \end{scope}
+      \draw[->, gray!70] (-1.5,0) -- (3.6,0);
+      \draw[->, gray!70] (0,-0.5) -- (0,3.6);
+      \draw[->, very thick, blue!60!black] (0,0) -- (1,1)
+        node[right, font=\small] {$A\vect{e}_1$};
+      \draw[->, very thick, orange!85!black] (0,0) -- (-1,1)
+        node[left, font=\small] {$A\vect{e}_2$};
+      \draw[dashed, blue!60!black] (1,1) -- (2,2);
+      \draw[dashed, orange!85!black] (2,2) -- (1,3);
+      \draw[->, very thick, green!45!black] (0,0) -- (1,3)
+        node[above right, font=\small] {$A\vect{x} = (1, 3)$};
+      \fill (1,3) circle (1.5pt);
+      \node[font=\small] at (1,-1.2) {之后};
+    \end{scope}
+  \end{tikzpicture}
+  \caption{\Cref{ex:ch03-transform-vector} 的变换。左：标准网格上的
+    $\vect{x} = 2\vect{e}_1 + \vect{e}_2$。右：$A$ 把网格送到一个旋转、拉
+    伸后的网格，而 $A\vect{x} = 2A\vect{e}_1 + A\vect{e}_2$ 沿新网格线走同
+    样的虚线路径。}
+  \label{fig:ch03-transform-vector}
+\end{figure}
+
+线性性还有几何含义。线性变换把原点送到原点，把直线送到直线（或单个点）
+，把等距的网格线送到等距的线。它可能拉伸、旋转、反射或压扁平面，但不能
+弯折它。
+
+\subsection{平面上的例子}
+\label{sec:ch03-plane-examples}
+
+\Cref{fig:ch03-transforms} 展示了六个 $2 \times 2$ 矩阵作用于单位正方形
+（角为 $\vect{0}$、$\vect{e}_1$、$\vect{e}_2$ 与 $\vect{e}_1 + \vect{e}_2$
+的正方形）。每个像都是两列张成的平行四边形。
+
+\begin{figure}[ht]
+  \centering
+  \newcommand{\transformpanel}[6]{%
+    % #1, #2: first column; #3, #4: second column; #5: label; #6: matrix
+    \begin{tikzpicture}[scale=0.78, >=stealth]
+      \draw[gray!25] (-1.3,-0.6) grid (2.3,2.3);
+      \draw[gray!60] (-1.3,0) -- (2.3,0);
+      \draw[gray!60] (0,-0.6) -- (0,2.3);
+      \draw[dashed, gray!70!black] (0,0) rectangle (1,1);
+      \fill[blue!15, opacity=0.8] (0,0) -- (#1,#2) -- ({#1+#3},{#2+#4})
+        -- (#3,#4) -- cycle;
+      \draw[blue!40!black] (0,0) -- (#1,#2) -- ({#1+#3},{#2+#4})
+        -- (#3,#4) -- cycle;
+      \draw[->, very thick, blue!60!black] (0,0) -- (#1,#2);
+      \draw[->, very thick, orange!85!black] (0,0) -- (#3,#4);
+      \node[font=\small, align=center] at (0.5,-1.6)
+        {#5\\[2pt] $#6$};
+    \end{tikzpicture}}
+  \transformpanel{2}{0}{0}{0.5}{(a) 缩放}
+    {\begin{bmatrix} 2 & 0 \\ 0 & 0.5 \end{bmatrix}}\hfill
+  \transformpanel{0.866}{0.5}{-0.5}{0.866}{(b) 旋转 $30^\circ$}
+    {\begin{bmatrix} 0.87 & -0.5 \\ 0.5 & 0.87 \end{bmatrix}}\hfill
+  \transformpanel{1}{0}{1}{1}{(c) 剪切}
+    {\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}}
+  \par\bigskip
+  \transformpanel{-1}{0}{0}{1}{(d) 反射}
+    {\begin{bmatrix} -1 & 0 \\ 0 & 1 \end{bmatrix}}\hfill
+  \transformpanel{1}{0}{0}{0}{(e) 投影}
+    {\begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}}\hfill
+  \transformpanel{2}{1}{-1}{1}{(f) 一般}
+    {\begin{bmatrix} 2 & -1 \\ 1 & 1 \end{bmatrix}}
+  \caption{平面的六种线性变换。虚线正方形是单位正方形；阴影平行四边形是
+    它的像。蓝色箭头是 $A\vect{e}_1$（第一列），橙色箭头是 $A\vect{e}_2$
+    （第二列）。在 (e) 中第二列为零，正方形压扁成一条线段。}
+  \label{fig:ch03-transforms}
+\end{figure}
+
+\paragraph{缩放。}
+一个\emph{对角}矩阵（对角线以外为零）分别拉伸每个轴：
+$\operatorname{diag}(2, 0.5)$ 把 $(x_1, x_2)$ 送到 $(2x_1, 0.5x_2)$，宽度
+加倍、高度减半。特征标准化——把每个特征除以它的标准差——就是乘以一个对角
+矩阵。
+
+\paragraph{旋转。}
+把平面逆时针旋转角 $\theta$ 把 $\vect{e}_1$ 送到 $(\cos\theta,
+\sin\theta)$、$\vect{e}_2$ 送到 $(-\sin\theta, \cos\theta)$。用它们作列，
+\[
+  R_\theta =
+  \begin{bmatrix}
+    \cos\theta & -\sin\theta \\
+    \sin\theta & \cos\theta
+  \end{bmatrix}.
+\]
+我们无需知道任何关于旋转点的三角恒等式；上面的提示完成了全部工作。旋转
+保持长度与角度，因此也保持内积：$(R_\theta \vect{x})^\top (R_\theta
+\vect{y}) = \vect{x}^\top \vect{y}$。
+
+\paragraph{剪切。}
+矩阵 $\bigl[\begin{smallmatrix} 1 & 1 \\ 0 & 1 \end{smallmatrix}\bigr]$ 保
+持 $\vect{e}_1$ 不动，把 $\vect{e}_2$ 掀到 $(1, 1)$，让每条水平线按它的高
+度侧滑。正方形变成面积相同的斜平行四边形。
+
+\paragraph{反射。}
+$\operatorname{diag}(-1, 1)$ 翻转第一个坐标的符号，把平面关于竖轴镜像。正
+方形保持形状但方向反转：从 $\vect{e}_1$ 到 $\vect{e}_2$ 现在是顺时针转动。
+
+\paragraph{投影。}
+$\bigl[\begin{smallmatrix} 1 & 0 \\ 0 & 0 \end{smallmatrix}\bigr]$ 保留第
+一个坐标、丢弃第二个，因此每个点都笔直落到水平轴上。整个平面被压扁到一
+条线上，变换无法撤销：$(1, 0)$ 与 $(1, 5)$ 都落到 $(1, 0)$。只要矩阵的列
+未能指向真正不同的方向，信息就会丢失——这个概念我们在 \Cref{chap:ch04}
+中还会回来。
+
+\paragraph{一般矩阵。}
+\Cref{ex:ch03-matvec} 的矩阵一次结合了其中几种效果：它把正方形拉伸、旋转
+并斜切为由 $(2, 1)$ 与 $(-1, 1)$ 张成的平行四边形。\Cref{chap:ch04} 将表
+明，每个矩阵无论多一般，都可以分解成一个旋转、一个沿轴的缩放与另一个旋
+转（每个旋转可能还与反射结合）。
+
+\paragraph{什么不是线性的。}
+每个神经网络中都出现的两个函数通不过 \Cref{def:linear-map} 的检验。一个
+\emph{平移} $\vect{x} \mapsto \vect{x} + \vect{b}$（$\vect{b} \ne
+\vect{0}$）移动原点，但线性映射固定原点。形如 $\vect{x} \mapsto A\vect{x}
++ \vect{b}$ 的函数称为\emph{仿射}：一个线性映射后跟一个平移。而
+\Cref{chap:ch01} 的 ReLU，逐分量施加，沿轴弯折平面：它把过 $(1, -1)$ 与原
+点的线送到以直角相交的两条半轴。
+
+\begin{aibox}
+  全连接层计算 $\vect{h} = \operatorname{ReLU}(W\vect{x} + \vect{b})$：一个
+  线性变换、一个平移与一个非线性。在 PyTorch 中，
+  \texttt{nn.Linear(in\_features, out\_features)} 存储形状为
+  \texttt{(out\_features, in\_features)} 的权重，一个 $m \times n$ 矩阵，
+  其行是各输出的权重向量，恰是行视角。非线性必不可少。连续的两个线性层
+  $W_2(W_1\vect{x})$ 仍是单个线性变换，因此没有它们之间的 ReLU，深度网络
+  的表达力不会比单个矩阵更强。
+\end{aibox}
+
+\subsection{代码实现：作为函数的矩阵}
+\label{sec:ch03-matvec-code}
+
+\texttt{@} 运算符也可用于矩阵乘向量。这里我们在 \Cref{ex:ch03-matvec} 上
+核对两种视角：
+
+\begin{lstlisting}
+A = np.array([[2.0, -1.0],
+              [1.0,  1.0]])
+x = np.array([1.0, 2.0])
+
+A @ x                                      # [0., 3.]
+np.array([A[0] @ x, A[1] @ x])             # 行视角：[0., 3.]
+x[0] * A[:, 0] + x[1] * A[:, 1]            # 列视角：[0., 3.]
+A @ np.array([1.0, 0.0])                   # e1 挑出第 0 列：[2., 1.]
+\end{lstlisting}
+
+由列规则构造的旋转矩阵，作用于一个向量并用夹角公式核对：
+
+\begin{lstlisting}
+def rotation(degrees):
+    t = np.radians(degrees)
+    return np.array([[np.cos(t), -np.sin(t)],
+                     [np.sin(t),  np.cos(t)]])
+
+R = rotation(30)
+R @ np.array([1.0, 0.0])                   # [0.866, 0.5]
+u, v = np.array([3.0, 1.0]), np.array([1.0, 2.0])
+(R @ u) @ (R @ v)                          # 5.0，同 u @ v
+\end{lstlisting}
+
+最后，房屋模型用一次乘积为数据矩阵的每一行打分，而形状不匹配会响亮地报
+错：
+
+\begin{lstlisting}
+w = np.array([3.0, 10.0, -1.0])
+b = 50.0
+
+X @ w + b                  # [425., 285., 685., 210.]
+X @ np.array([3.0, 10.0])  # ValueError: ... (size 2 is different from 3)
+\end{lstlisting}
+
+一次性对许多点施加变换是同一思想。若矩阵 $P$ 的行是点，那么
+\texttt{P @ A.T} 一次调用就变换每个点，因为 $P A^\top$ 的第 $i$ 行是
+$(A \vect{p}_i)^\top$。线性层处理一整批输入就是这样，这也是矩阵--矩阵乘
+法的第一瞥。
+
+\section{矩阵乘法}
+\label{sec:ch03-matmul}
+
+\subsection{作为复合的乘积}
+\label{sec:ch03-composition}
+
+假设我们对一个向量变换两次：先由一个 $n \times p$ 矩阵 $B$，再由一个
+$m \times n$ 矩阵 $A$。结果 $A(B\vect{x})$ 线性依赖于 $\vect{x}$，因此由
+\Cref{sec:ch03-linear-maps} 它是乘以某个 $m \times p$ 矩阵。那个矩阵就是
+\emph{乘积} $AB$，而 \Cref{sec:ch03-linear-maps} 的规则告诉我们如何找到它
+：它的第 $j$ 列是 $\vect{e}_j$ 所落之处。由于 $B\vect{e}_j = \vect{b}_j$
+（$B$ 的第 $j$ 列），这就是 $A\vect{b}_j$：
+\begin{equation}
+  AB =
+  \begin{bmatrix}
+    | & | & & | \\
+    A\vect{b}_1 & A\vect{b}_2 & \cdots & A\vect{b}_p \\
+    | & | & & |
+  \end{bmatrix}.
+  \label{eq:ch03-matmul-cols}
+\end{equation}
+用行视角~\eqref{eq:ch03-row-view} 写出 $A\vect{b}_j$ 的第 $i$ 个分量，就得
+到熟悉的公式。
+
+\begin{definition}[矩阵乘积]
+  \label{def:matmul}
+  矩阵 $A \in \R^{m \times n}$ 与 $B \in \R^{n \times p}$ 的乘积是元素为
+  \[
+    (AB)_{ij} = \vect{r}_i^\top \vect{b}_j = \sum_{k=1}^n a_{ik} b_{kj}
+  \]
+  的矩阵 $AB \in \R^{m \times p}$，其中 $\vect{r}_i^\top$ 是 $A$ 的第 $i$
+  行，$\vect{b}_j$ 是 $B$ 的第 $j$ 列。
+\end{definition}
+
+元素 $(i, j)$ 是 $A$ 的第 $i$ 行与 $B$ 的第 $j$ 列的内积。要使其有意义，
+$A$ 的行与 $B$ 的列必须同长，因此 $A$ 的列数必须等于 $B$ 的行数。与矩阵-
+-向量乘积一样，内部维度相互抵消：
+\[
+  \underbrace{A}_{m \times n} \; \underbrace{B}_{n \times p}
+  = \underbrace{AB}_{m \times p} .
+\]
+向量 $\vect{x} \in \R^n$ 是 $n \times 1$ 矩阵，此时定义退化为
+\Cref{sec:ch03-matvec} 的矩阵--向量乘积。
+
+$AB$ 中的顺序很容易弄反：$AB$ 先施加 $B$ 后施加 $A$，与 $A(B\vect{x})$ 从
+里向外读一致。顺序很重要，如下例所示。
+
+\begin{example}
+  \label{ex:ch03-noncommute}
+  设 $R$ 把平面旋转 $90^\circ$，$S$ 把它水平拉伸 $2$ 倍：
+  \[
+    R = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}, \qquad
+    S = \begin{bmatrix} 2 & 0 \\ 0 & 1 \end{bmatrix}.
+  \]
+  先旋转后拉伸是
+  \[
+    SR = \begin{bmatrix} 2 & 0 \\ 0 & 1 \end{bmatrix}
+         \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}
+       = \begin{bmatrix} 0 & -2 \\ 1 & 0 \end{bmatrix},
+  \]
+  而先拉伸后旋转是
+  \[
+    RS = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}
+         \begin{bmatrix} 2 & 0 \\ 0 & 1 \end{bmatrix}
+       = \begin{bmatrix} 0 & -1 \\ 2 & 0 \end{bmatrix}.
+  \]
+  在 $SR$ 中拉伸作用于已经转过的正方形，因此结果是宽的；在 $RS$ 中正方形
+  先被拉伸再被侧转，因此结果是高的（\Cref{fig:ch03-noncommute}）。
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \newcommand{\composepanel}[6]{%
+    % #1, #2: first column; #3, #4: second column; #5: label; #6: matrix
+    \begin{tikzpicture}[scale=0.78, >=stealth]
+      \draw[gray!25] (-2.3,-0.6) grid (1.3,2.3);
+      \draw[gray!60] (-2.3,0) -- (1.3,0);
+      \draw[gray!60] (0,-0.6) -- (0,2.3);
+      \draw[dashed, gray!70!black] (0,0) rectangle (1,1);
+      \fill[blue!15, opacity=0.8] (0,0) -- (#1,#2) -- ({#1+#3},{#2+#4})
+        -- (#3,#4) -- cycle;
+      \draw[blue!40!black] (0,0) -- (#1,#2) -- ({#1+#3},{#2+#4})
+        -- (#3,#4) -- cycle;
+      \draw[->, very thick, blue!60!black] (0,0) -- (#1,#2);
+      \draw[->, very thick, orange!85!black] (0,0) -- (#3,#4);
+      \node[font=\small, align=center] at (-0.5,-1.6)
+        {#5\\[2pt] $#6$};
+    \end{tikzpicture}}
+  \composepanel{0}{1}{-1}{0}{(a) $R$：旋转}
+    {\begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}}\hfill
+  \composepanel{0}{1}{-2}{0}{(b) $SR$：旋转，再拉伸}
+    {\begin{bmatrix} 0 & -2 \\ 1 & 0 \end{bmatrix}}\hfill
+  \composepanel{0}{2}{-1}{0}{(c) $RS$：拉伸，再旋转}
+    {\begin{bmatrix} 0 & -1 \\ 2 & 0 \end{bmatrix}}
+  \caption{矩阵乘法取决于顺序。虚线正方形是单位正方形，蓝橙箭头是
+    $\vect{e}_1$ 与 $\vect{e}_2$ 的像。(a) 单独的旋转 $R$。(b) 在 $R$ 之后
+    施加 $S$，把旋转后的正方形水平拉伸。(c) 在 $S$ 之后施加 $R$，把水平拉
+    伸后的正方形转到竖直。}
+  \label{fig:ch03-noncommute}
+\end{figure}
+
+\subsection{读乘积的四种方法}
+\label{sec:ch03-four-views}
+
+正如 $A\vect{x}$ 有行视角与列视角，$AB$ 可以用四种等价方式计算。每一种对
+同样的 $mnp$ 个乘积 $a_{ik} b_{kj}$ 分组不同，且每一种在某种情形下都是自
+然的读法。我们使用
+\[
+  A = \begin{bmatrix} 1 & 2 \\ 3 & -1 \end{bmatrix}, \qquad
+  B = \begin{bmatrix} 2 & 0 & 1 \\ 1 & 3 & -2 \end{bmatrix}, \qquad
+  AB = \begin{bmatrix} 4 & 6 & -3 \\ 5 & -3 & 5 \end{bmatrix}
+\]
+作为贯穿例子。
+
+\paragraph{逐元素：内积。}
+每个元素是 $A$ 的一行乘 $B$ 的一列。例如，$(AB)_{12} = (1, 2)^\top (0, 3)
+= 0 + 6 = 6$。这是定义，且当每个元素都有自己的含义时——如
+\Cref{sec:ch03-matmul-ai} 的相似度矩阵——它是正确的视角。
+
+\paragraph{逐列。}
+由 \cref{eq:ch03-matmul-cols}，$AB$ 的第 $j$ 列是 $A$ 乘 $B$ 的第 $j$ 列。
+$AB$ 的第一列是
+\[
+  A \begin{bmatrix} 2 \\ 1 \end{bmatrix} = \begin{bmatrix} 4 \\ 5
+  \end{bmatrix}.
+\]
+矩阵乘 $A$ 就是一次乘 $A$ 的几个向量，每列一个。
+
+\paragraph{逐行。}
+对称地，$AB$ 的第 $i$ 行是 $A$ 的第 $i$ 行乘 $B$：$\vect{r}_i^\top B$。
+$AB$ 的第二行是
+\[
+  \begin{bmatrix} 3 & -1 \end{bmatrix}
+  \begin{bmatrix} 2 & 0 & 1 \\ 1 & 3 & -2 \end{bmatrix}
+  = 3 \begin{bmatrix} 2 & 0 & 1 \end{bmatrix}
+    - 1 \begin{bmatrix} 1 & 3 & -2 \end{bmatrix}
+  = \begin{bmatrix} 5 & -3 & 5 \end{bmatrix},
+\]
+即 $B$ 的行的组合。这是批处理背后的视角：当 $A$ 的行是数据点时，结果的每
+行只依赖它自己的数据点。
+
+\paragraph{作为外积之和。}
+列 $\vect{u} \in \R^m$ 与行 $\vect{v}^\top$（$\vect{v} \in \R^p$）的\emph{外
+积}是元素为 $u_i v_j$ 的 $m \times p$ 矩阵 $\vect{u}\vect{v}^\top$：
+$\vect{u}$ 的每个元素乘 $\vect{v}$ 的每个元素。把 $A$ 的第 $k$ 列与 $B$ 的
+第 $k$ 行配对并相加，
+\begin{equation}
+  AB = \sum_{k=1}^n \vect{a}_k \tilde{\vect{b}}_k^\top ,
+  \label{eq:ch03-outer}
+\end{equation}
+其中 $\tilde{\vect{b}}_k^\top$ 是 $B$ 的第 $k$ 行。在例子中，
+\[
+  AB =
+  \begin{bmatrix} 1 \\ 3 \end{bmatrix}
+  \begin{bmatrix} 2 & 0 & 1 \end{bmatrix}
+  +
+  \begin{bmatrix} 2 \\ -1 \end{bmatrix}
+  \begin{bmatrix} 1 & 3 & -2 \end{bmatrix}
+  =
+  \begin{bmatrix} 2 & 0 & 1 \\ 6 & 0 & 3 \end{bmatrix}
+  +
+  \begin{bmatrix} 2 & 6 & -4 \\ -1 & -3 & 2 \end{bmatrix}.
+\]
+外积的每一列都是同一向量 $\vect{u}$ 的倍数，因此它是最简单的一种矩阵。把
+矩阵写成几个这样的块之和，是 \Cref{chap:ch04} 的奇异值分解以及诸如
+LoRA~\cite{hu2022lora} 之类低秩微调方法背后的思想。
+
+\begin{table}[ht]
+  \centering
+  \caption{计算 $AB$ 的四种方法，其中 $A \in \R^{m \times n}$、
+    $B \in \R^{n \times p}$。}
+  \label{tab:ch03-four-views}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    视角 & 公式 & 由何构建 $AB$ \\
+    \midrule
+    内积 & $(AB)_{ij} = \vect{r}_i^\top \vect{b}_j$
+      & $mp$ 个长度 $n$ 的内积 \\
+    列 & $AB$ 的第 $j$ 列 $= A\vect{b}_j$
+      & $p$ 个矩阵--向量乘积 \\
+    行 & $AB$ 的第 $i$ 行 $= \vect{r}_i^\top B$
+      & $m$ 个向量--矩阵乘积 \\
+    外积 & $AB = \sum_k \vect{a}_k \tilde{\vect{b}}_k^\top$
+      & $n$ 个 $m \times p$ 大小的外积 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{矩阵运算的规则}
+\label{sec:ch03-matmul-rules}
+
+矩阵乘法遵循普通乘法的大多数规则，只有一个重要例外。对形状相容的矩阵：
+\begin{itemize}
+  \item 它是\emph{结合}的：$(AB)C = A(BC)$，因此我们可以不带括号地写
+    $ABC$。两边都意为“施加 $C$，再施加 $B$，再施加 $A$”。
+  \item 它是\emph{分配}的：$A(B + C) = AB + AC$ 且 $(A + B)C = AC + BC$。
+  \item 它\emph{不可交换}：一般 $AB \ne BA$，如 \Cref{ex:ch03-noncommute}
+    所示。常常 $BA$ 甚至没有定义：在贯穿例子中，$A$ 是 $2 \times 2$、$B$
+    是 $2 \times 3$，因此 $AB$ 存在但 $BA$ 不存在。
+\end{itemize}
+
+\emph{单位矩阵} $I_n$ 对角线为 $1$、其余为 $0$。它的列是
+$\vect{e}_1, \dots, \vect{e}_n$，因此它是什么都不改变的变换，且对每个
+$m \times n$ 矩阵 $A$ 有 $AI_n = I_m A = A$。它扮演数 $1$ 的角色。
+
+乘积的转置反转顺序：
+\begin{equation}
+  (AB)^\top = B^\top A^\top .
+  \label{eq:ch03-transpose-product}
+\end{equation}
+要理解为何，注意 $(AB)^\top$ 的元素 $(i, j)$ 是 $AB$ 的元素 $(j, i)$，即
+$A$ 的第 $j$ 行乘 $B$ 的第 $i$ 列。这与 $B^\top$ 的第 $i$ 行乘 $A^\top$ 的
+第 $j$ 列相同，即 $B^\top A^\top$ 的元素 $(i, j)$。一个我们已用过的特例是
+$(A\vect{x})^\top = \vect{x}^\top A^\top$。
+
+\paragraph{乘积的代价。}
+按定义计算 $AB$ 需要 $mnp$ 次乘法（每项 $a_{ik} b_{kj}$ 一次），加法次数
+也大致如此。对两个 $n \times n$ 矩阵这是 $n^3$，增长很快：$n$ 翻倍使乘积
+贵八倍。结合律说每种放括号的方式给出相同答案，但代价不同。对 $n \times
+n$ 矩阵 $A$、$B$ 与向量 $\vect{x}$，
+\[
+  \underbrace{A(B\vect{x})}_{2n^2 \text{ 次乘法}}
+  \qquad\text{对}\qquad
+  \underbrace{(AB)\vect{x}}_{n^3 + n^2 \text{ 次乘法}} .
+\]
+取 $n = 2000$，第一种需要 $800$ 万次乘法，第二种约 $80$ 亿次。从向量的那
+一侧乘一串矩阵几乎总是正确选择，而反向传播——神经网络中计算梯度的算法—
+—正是围绕这一观察组织的。
+
+\subsection{人工智能中的矩阵乘法}
+\label{sec:ch03-matmul-ai}
+
+神经网络在训练与推理中所做的大部分算术都是矩阵乘法。GPU 就是围绕它设计
+的。以下是它呈现的形式。
+
+\paragraph{输入批次。}
+带权重矩阵 $W \in \R^{m \times n}$ 与偏置 $\vect{b} \in \R^m$ 的线性层把一
+个输入映射到 $W\vect{x} + \vect{b}$。要一次处理 $N$ 个输入，把它们堆成
+$N \times n$ 矩阵 $X$ 的行，如 \Cref{sec:ch03-matrices-ai} 的数据矩阵那样
+。输出的第 $i$ 行应为 $(W\vect{x}_i + \vect{b})^\top = \vect{x}_i^\top
+W^\top + \vect{b}^\top$，而由乘积的行视角，全部 $N$ 行合在一起是
+\[
+  \underbrace{H}_{N \times m}
+  = \underbrace{X}_{N \times n} \, \underbrace{W^\top}_{n \times m}
+    + \mathbf{1} \vect{b}^\top ,
+\]
+其中 $\mathbf{1} \vect{b}^\top$ 是每行都为 $\vect{b}^\top$ 的矩阵。这就是
+代码把层写成 \texttt{X @ W.T + b} 的原因：一个大矩阵乘积代替 $N$ 个矩阵--
+向量乘积，在现代硬件上快得多。
+
+\paragraph{堆叠层。}
+连续的两个线性层计算 $W_2(W_1 \vect{x}) = (W_2 W_1)\vect{x}$。由结合律这
+是权重矩阵为 $W_2 W_1$ 的单个线性层，这正是 \Cref{sec:ch03-plane-examples}
+提到的、网络需要层间非线性的确切原因。一个没有激活的 $100$ 个线性层的网
+络，能表示的东西不比一个矩阵更多。
+
+\paragraph{相似度矩阵。}
+若 $E \in \R^{N \times d}$ 的行是嵌入，那么 $EE^\top$ 是它们所有成对内积的
+$N \times N$ 矩阵：由逐元素视角，$(EE^\top)_{ij} = \vect{e}_i^\top
+\vect{e}_j$。它称为向量的\emph{格拉姆矩阵}（Gram matrix）。对
+\Cref{ex:ch03-cosine} 的三个嵌入，
+\[
+  E = \begin{bmatrix}
+    0.8 & 0.6 & 0.1 & 0.2 \\
+    0.7 & 0.7 & 0.2 & 0.1 \\
+    0.1 & 0.0 & 0.9 & 0.4
+  \end{bmatrix}
+  \begin{matrix}
+    \leftarrow \text{cat} \\ \leftarrow \text{dog} \\ \leftarrow \text{car}
+  \end{matrix}
+  \qquad
+  EE^\top = \begin{bmatrix}
+    1.05 & 1.02 & 0.25 \\
+    1.02 & 1.03 & 0.29 \\
+    0.25 & 0.29 & 0.98
+  \end{bmatrix}.
+\]
+对角线容纳平方范数，非对角元素是我们在 \Cref{ex:ch03-cosine} 中一次算一
+个的那些内积。格拉姆矩阵总是对称的，因为由 \cref{eq:ch03-transpose-product}
+有 $(EE^\top)^\top = EE^\top$。若先把 $E$ 的每行归一化为单位长度，$EE^\top$
+就变成余弦相似度矩阵。
+
+\paragraph{注意力分数。}
+在 Transformer 中，$N$ 个 token 的查询构成矩阵 $Q$ 的行，键构成 $K$ 的行。
+单个乘积 $QK^\top$ 一次算出每对 token 的分数 $\vect{q}_i^\top
+\vect{k}_j$，即 \Cref{sec:ch03-inner-ai} 所述内积的 $N \times N$ 矩阵。因
+为该矩阵有 $N^2$ 个元素，注意力的代价随序列长度的平方增长，这就是长上下
+文昂贵的原因。
+
+\begin{aibox}
+  当人们以 FLOPs（浮点运算）衡量训练运行的规模时，他们大多在数矩阵乘积
+  的乘加。在一个批次上线性层的一次前向传播对 $X W^\top$ 约花费 $2Nnm$
+  个 FLOPs，而匹配的反向传播还需要两个同规模的乘积，一个对权重的梯度、
+  一个对输入的梯度。这就是常见经验法则的来源：用 $P$ 个参数在 $T$ 个
+  token 上训练一个模型约需 $6PT$ 个 FLOPs。
+\end{aibox}
+
+\subsection{代码实现：矩阵乘法}
+\label{sec:ch03-matmul-code}
+
+\texttt{@} 运算符既乘矩阵也乘向量。这里是贯穿例子上
+\Cref{sec:ch03-four-views} 的四种视角：
+
+\begin{lstlisting}
+A = np.array([[1, 2],
+              [3, -1]])
+B = np.array([[2, 0, 1],
+              [1, 3, -2]])
+
+A @ B                     # [[4, 6, -3], [5, -3, 5]]
+
+# 元素 (0, 1)：A 的第 0 行乘 B 的第 1 列
+A[0] @ B[:, 1]            # 6
+
+# 列视角：A 乘 B 的每一列
+np.column_stack([A @ B[:, j] for j in range(3)])
+
+# 行视角：A 的每一行乘 B
+np.vstack([A[i] @ B for i in range(2)])
+
+# 外积视角
+np.outer(A[:, 0], B[0]) + np.outer(A[:, 1], B[1])
+\end{lstlisting}
+
+四种都产生同一个矩阵。形状必须对齐，顺序重要：
+
+\begin{lstlisting}
+B @ A                     # ValueError: ... (size 2 is different from 3)
+
+R = np.array([[0, -1], [1, 0]])    # 旋转 90 度
+S = np.array([[2, 0], [0, 1]])     # 水平拉伸
+S @ R                     # [[0, -2], [1, 0]]
+R @ S                     # [[0, -1], [2, 0]]
+
+np.array_equal((A @ B).T, B.T @ A.T)   # True
+\end{lstlisting}
+
+\begin{warning}
+  在 NumPy 与 PyTorch 中，\texttt{A * B} \emph{不是}矩阵乘积。它把对应元
+  素相乘，得到\emph{逐元素}（或\emph{Hadamard}）积，写作 $A \odot B$。对
+  两个同形状的方阵它毫无怨言地运行并返回错误答案，因此这个错误可能不被
+  察觉。矩阵乘积请用 \texttt{@}。
+\end{warning}
+
+嵌入的格拉姆矩阵，以及每行归一化后的余弦相似度：
+
+\begin{lstlisting}
+E = np.array([[0.8, 0.6, 0.1, 0.2],    # cat
+              [0.7, 0.7, 0.2, 0.1],    # dog
+              [0.1, 0.0, 0.9, 0.4]])   # car
+
+E @ E.T                   # [[1.05, 1.02, 0.25],
+                          #  [1.02, 1.03, 0.29],
+                          #  [0.25, 0.29, 0.98]]
+
+U = E / np.linalg.norm(E, axis=1, keepdims=True)   # 单位长度行
+U @ U.T                   # [[1.   , 0.981, 0.246],
+                          #  [0.981, 1.   , 0.289],
+                          #  [0.246, 0.289, 1.   ]]
+\end{lstlisting}
+
+作用于整个房屋数据集的一整个批次的线性层。NumPy \emph{广播}偏置向量
+\texttt{b}，把它加到每一行：
+
+\begin{lstlisting}
+rng = np.random.default_rng(0)
+W = rng.standard_normal((5, 3))     # 5 个输出，3 个输入特征
+b = rng.standard_normal(5)
+
+H = X @ W.T + b                     # X 是 4 x 3 数据矩阵
+H.shape                             # (4, 5)：每栋房屋一行
+np.allclose(H[2], W @ X[2] + b)     # True：第 2 行是单独的房屋 3
+\end{lstlisting}
+
+最后，一串乘积中的求值顺序。两行计算同一个向量，但第一行做两次矩阵--向
+量乘积，第二行先做完整的矩阵--矩阵乘积：
+
+\begin{lstlisting}
+n = 2000
+M1 = rng.standard_normal((n, n))
+M2 = rng.standard_normal((n, n))
+v = rng.standard_normal(n)
+
+M1 @ (M2 @ v)             # 笔记本上约 1.5 ms
+(M1 @ M2) @ v             # 约 35 ms
+\end{lstlisting}
+
+测得的差距小于乘法次数上千倍的差距，因为优化过的库运行大矩阵乘积远比矩
+阵--向量乘积高效。按便宜的顺序乘仍然值得，且差距随矩阵增大而扩大。
+
+\section{行列式}
+\label{sec:ch03-det}
+
+\subsection{矩阵缩放面积的倍数}
+\label{sec:ch03-det-area}
+
+\Cref{fig:ch03-transforms} 中的每个矩阵都把单位正方形变成平行四边形，且
+平行四边形大小不同。缩放让宽度加倍、高度减半，因此面积保持 $1$。剪切把
+正方形侧滑而不改变面积。投影把它压扁到面积为 $0$ 的线段。因为线性变换对
+网格的每个小方块以相同方式移动，它改变单位正方形面积的倍数就是它改变
+\emph{每个}区域面积的倍数。那个单独的数就是行列式。
+
+\begin{definition}[$2 \times 2$ 矩阵的行列式]
+  \label{def:det-2x2}
+  $2 \times 2$ 矩阵的\emph{行列式}是
+  \[
+    \det \begin{bmatrix} a & b \\ c & d \end{bmatrix} = ad - bc .
+  \]
+\end{definition}
+
+要看 $ad - bc$ 是面积，取列 $(a, c) = (3, 1)$ 与 $(b, d) = (1, 2)$，如
+\Cref{fig:ch03-det-box} 所示。它们张成的平行四边形位于宽 $a + b = 4$、高
+$c + d = 3$ 的矩形内。切掉两对三角形（面积为 $ac/2 = 3/2$ 与 $bd/2 = 1$）
+与两个小角矩形（面积为 $bc = 1$），剩下
+\[
+  (a + b)(c + d) - ac - bd - 2bc = ad - bc = 6 - 1 = 5 .
+\]
+同样的记账对任何这种排布下的列都成立，且一旦允许面积带符号，公式推广到
+所有情形。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=1.2, >=stealth]
+    \draw[gray!25] (-0.4,-0.4) grid (4.4,3.4);
+    \draw[gray!60] (-0.4,0) -- (4.4,0);
+    \draw[gray!60] (0,-0.4) -- (0,3.4);
+    \fill[gray!12] (0,0) rectangle (4,3);
+    \fill[blue!15] (0,0) -- (3,1) -- (4,3) -- (1,2) -- cycle;
+    \draw[gray!70!black] (0,0) rectangle (4,3);
+    \draw[gray!70!black] (3,0) -- (3,1) -- (4,1);
+    \draw[gray!70!black] (0,2) -- (1,2) -- (1,3);
+    \draw[blue!40!black] (0,0) -- (3,1) -- (4,3) -- (1,2) -- cycle;
+    \draw[->, very thick, blue!60!black] (0,0) -- (3,1);
+    \draw[->, very thick, orange!85!black] (0,0) -- (1,2);
+    \node[font=\small] at (2,1.5) {$ad - bc$};
+    \node[font=\scriptsize] at (2.1,0.3) {$ac/2$};
+    \node[font=\scriptsize] at (1.9,2.7) {$ac/2$};
+    \node[font=\scriptsize] at (0.3,1.55) {$bd/2$};
+    \node[font=\scriptsize] at (3.7,1.45) {$bd/2$};
+    \node[font=\scriptsize] at (3.5,0.5) {$bc$};
+    \node[font=\scriptsize] at (0.5,2.5) {$bc$};
+    \node[font=\small, below] at (2,-0.4) {$a + b$};
+    \node[font=\small, right] at (4.4,1.5) {$c + d$};
+  \end{tikzpicture}
+  \caption{由 $(a, c) = (3, 1)$（蓝色）与 $(b, d) = (1, 2)$（橙色）张成的平
+    行四边形的面积。它填满 $(a + b) \times (c + d)$ 的矩形，除了两个面积为
+    $ac/2$ 的三角形、两个面积为 $bd/2$ 的三角形与两个面积为 $bc$ 的角矩形
+    。剩下的面积为 $ad - bc = 5$。}
+  \label{fig:ch03-det-box}
+\end{figure}
+
+\paragraph{符号是定向。}
+行列式可以为负。当 $\det A > 0$ 时，从第一列到第二列是逆时针转动，对
+$\vect{e}_1$ 与 $\vect{e}_2$ 即是如此；当 $\det A < 0$ 时是顺时针转动。负
+行列式意味着变换把平面翻过来，如 \Cref{fig:ch03-transforms}(d) 的反射，其
+行列式为 $(-1)(1) - 0 = -1$。面积按 $|\det A|$ 缩放，符号记录平面是否被翻
+转。
+
+\paragraph{零意味着压扁。}
+若 $\det A = 0$，单位正方形变成一个没有面积的形状：两列沿同一条直线（或
+其中一列为零），整个平面被压到那条线或原点。
+\Cref{fig:ch03-det-signs} 展示了三种情形。
+
+\begin{figure}[ht]
+  \centering
+  \newcommand{\detpanel}[6]{%
+    % #1, #2: first column; #3, #4: second column; #5: label; #6: matrix
+    \begin{tikzpicture}[scale=0.78, >=stealth]
+      \draw[gray!25] (-1.3,-0.6) grid (3.3,2.3);
+      \draw[gray!60] (-1.3,0) -- (3.3,0);
+      \draw[gray!60] (0,-0.6) -- (0,2.3);
+      \draw[dashed, gray!70!black] (0,0) rectangle (1,1);
+      \fill[blue!15, opacity=0.8] (0,0) -- (#1,#2) -- ({#1+#3},{#2+#4})
+        -- (#3,#4) -- cycle;
+      \draw[blue!40!black] (0,0) -- (#1,#2) -- ({#1+#3},{#2+#4})
+        -- (#3,#4) -- cycle;
+      \draw[->, very thick, blue!60!black] (0,0) -- (#1,#2);
+      \draw[->, very thick, orange!85!black] (0,0) -- (#3,#4);
+      \node[font=\small, align=center] at (1,-1.6)
+        {#5\\[2pt] $#6$};
+    \end{tikzpicture}}
+  \detpanel{2}{1}{-1}{1}{(a) $\det = 3$}
+    {\begin{bmatrix} 2 & -1 \\ 1 & 1 \end{bmatrix}}\hfill
+  \detpanel{1}{1}{1}{0}{(b) $\det = -1$}
+    {\begin{bmatrix} 1 & 1 \\ 1 & 0 \end{bmatrix}}\hfill
+  \detpanel{2}{1}{1}{0.5}{(c) $\det = 0$}
+    {\begin{bmatrix} 2 & 1 \\ 1 & 0.5 \end{bmatrix}}
+  \caption{作为带符号面积的行列式。虚线正方形是单位正方形，蓝橙箭头是两列
+    。(a) \Cref{ex:ch03-matvec} 的矩阵把每个面积扩大三倍。(b) 面积不变，但
+    第二列现在从第一列起是顺时针：平面被翻转。(c) 第二列是第一列的一半，
+    因此正方形坍缩成一条线段。}
+  \label{fig:ch03-det-signs}
+\end{figure}
+
+\subsection{更高维的行列式}
+\label{sec:ch03-det-nd}
+
+在 $\R^3$ 中，一个 $3 \times 3$ 矩阵把单位立方体送到一个斜盒子，行列式是
+该盒子的带符号体积。在 $\R^n$ 中它是单位立方体之像的带符号 $n$ 维体积。
+对一个 $3 \times 3$ 矩阵，可以沿第一行\emph{展开}来计算：该行的每个元素乘
+以删去其行列后剩下的 $2 \times 2$ 行列式，符号交替，
+\[
+  \det \begin{bmatrix}
+    a_{11} & a_{12} & a_{13} \\
+    a_{21} & a_{22} & a_{23} \\
+    a_{31} & a_{32} & a_{33}
+  \end{bmatrix}
+  = a_{11} \det \begin{bmatrix} a_{22} & a_{23} \\ a_{32} & a_{33}
+    \end{bmatrix}
+  - a_{12} \det \begin{bmatrix} a_{21} & a_{23} \\ a_{31} & a_{33}
+    \end{bmatrix}
+  + a_{13} \det \begin{bmatrix} a_{21} & a_{22} \\ a_{31} & a_{32}
+    \end{bmatrix}.
+\]
+例如，
+\[
+  \det \begin{bmatrix} 2 & 0 & 1 \\ 1 & 3 & 2 \\ 0 & 1 & 1 \end{bmatrix}
+  = 2(3 - 2) - 0(1 - 0) + 1(1 - 0) = 3 .
+\]
+同样的展开在任何维都有效，把 $n \times n$ 行列式化为 $n$ 个 $n - 1$ 阶行列
+式。一直化到底需要约 $n!$ 次运算，对极小矩阵之外都无望。库改用消元把矩阵
+化为三角形式，约 $n^3$ 次运算，并利用下面的事实：三角行列式是其对角线之
+积。
+
+我们很少徒手算行列式。重要的是它的性质，每条都来自体积缩放的图景。对
+$n \times n$ 矩阵 $A$ 与 $B$：
+\begin{itemize}
+  \item $\det I_n = 1$：什么都不做就不缩放任何东西。
+  \item $\det(AB) = \det A \cdot \det B$。施加 $B$ 按 $\det B$ 缩放体积，随
+    后施加 $A$ 再按 $\det A$ 缩放它们。
+  \item $\det A^\top = \det A$，因此关于列说的一切对行也成立。
+  \item 对角或三角矩阵的行列式是其对角线元素之积。因此
+    $\det \operatorname{diag}(2, 0.5) = 1$，且每个剪切
+    $\bigl[\begin{smallmatrix} 1 & s \\ 0 & 1 \end{smallmatrix}\bigr]$ 的行
+    列式都是 $1$。
+  \item 旋转的行列式为 $1$，反射的行列式为 $-1$：都不改变体积，但反射反转
+    定向。
+  \item 交换两列变号，且若一列是其他列的组合，行列式为 $0$。
+  \item $\det(cA) = c^n \det A$，而非 $c \det A$：按 $c$ 缩放把 $n$ 个方向
+    各拉伸 $c$。
+\end{itemize}
+
+乘积规则是其中最有用的一条。在 \Cref{ex:ch03-noncommute} 中，$\det R = 1$
+且 $\det S = 2$，因此 $SR$ 与 $RS$ 的行列式都为 $2$，尽管它们是不同的矩阵
+。乘积的顺序重要，但对缩放体积多少不重要。
+
+\begin{warning}
+  行列式\emph{不}可加：一般 $\det(A + B) \ne \det A + \det B$。取 $A = I_2$
+  与 $B = -I_2$，左边是 $\det 0 = 0$，右边是 $1 + 1 = 2$。
+\end{warning}
+
+\subsection{行列式与逆}
+\label{sec:ch03-det-inverse}
+
+压扁空间的变换无法撤销：正如 \Cref{sec:ch03-plane-examples} 中投影所示，
+不同输入落到同一输出，事后无法区分。不压扁空间的变换可以撤销。撤销 $A$
+的矩阵是它的\emph{逆} $A^{-1}$，定义为
+\[
+  A^{-1} A = A A^{-1} = I_n .
+\]
+有逆的方阵是\emph{可逆}的，而行列式告诉我们哪些是。
+
+\begin{proposition}[可逆性]
+  \label{prop:ch03-invertible}
+  方阵 $A$ 可逆当且仅当 $\det A \ne 0$。此时 $\det(A^{-1}) = 1 / \det A$。
+\end{proposition}
+
+第二句由乘积规则推出：$\det A \cdot \det(A^{-1}) = \det(AA^{-1}) = \det I
+= 1$。这也是 $\det A = 0$ 的矩阵不能有逆的原因，因为没有数乘 $0$ 等于
+$1$。对 $2 \times 2$ 矩阵，逆有简短公式，你可以乘开来核对：
+\begin{equation}
+  \begin{bmatrix} a & b \\ c & d \end{bmatrix}^{-1}
+  = \frac{1}{ad - bc}
+    \begin{bmatrix} d & -b \\ -c & a \end{bmatrix}.
+  \label{eq:ch03-inverse-2x2}
+\end{equation}
+交换对角线、取反非对角线、除以行列式。除法恰在行列式为零时失败。
+
+\begin{example}
+  \label{ex:ch03-inverse}
+  \Cref{ex:ch03-matvec} 的矩阵有 $\det A = 2 \cdot 1 - (-1) \cdot 1 = 3$，
+  因此
+  \[
+    A = \begin{bmatrix} 2 & -1 \\ 1 & 1 \end{bmatrix}, \qquad
+    A^{-1} = \frac{1}{3} \begin{bmatrix} 1 & 1 \\ -1 & 2 \end{bmatrix}.
+  \]
+  在 \Cref{ex:ch03-matvec} 中，$A$ 把 $\vect{x} = (1, 2)$ 送到 $(0, 3)$，确
+  有 $A^{-1}(0, 3) = \tfrac{1}{3}(3, 6) = (1, 2)$。逆把面积缩小 $3$ 倍，撤
+  销 \Cref{fig:ch03-det-signs}(a) 中的三倍扩大。
+\end{example}
+
+乘积的逆反转顺序，$(AB)^{-1} = B^{-1} A^{-1}$，原因与转置相同：要撤销“施
+加 $B$，再施加 $A$”，先撤销 $A$，再撤销 $B$。
+
+\begin{tip}
+  要解 $A\vect{x} = \vect{b}$，不要先算 $A^{-1}$ 再乘。调用求解器
+  \texttt{np.linalg.solve(A, b)} 更快也更精确。逆是纸上好用的概念，却很少
+  是该算的东西。
+\end{tip}
+
+\subsection{人工智能中的行列式}
+\label{sec:ch03-det-ai}
+
+行列式很少出现在网络的前向传播内部，但只要有体积与概率密度，它就会出现
+。
+
+\paragraph{密度的变量替换。}
+若随机向量 $\vect{z}$ 有概率密度，我们把它变换为 $\vect{x} = A\vect{z}$，
+小区域内的概率保持不变，但区域的体积乘以 $|\det A|$。因此密度必须除以同
+一因子：
+\[
+  p_{\vect{x}}(\vect{x}) = \frac{p_{\vect{z}}(A^{-1}\vect{x})}{|\det A|} .
+\]
+这就是为什么 \Cref{sec:ch05-mvn} 的多元高斯密度在其归一化常数中有协方差
+矩阵的行列式。
+
+\paragraph{归一化流。}
+\emph{归一化流}（normalizing flow）~\cite{rezende2015flows} 是一种生成模型
+，它把简单噪声 $\vect{z}$ 推过一串可逆层以产生数据 $\vect{x}$。要用最大似
+然训练它，需要每个 $\vect{x}$ 的密度，而由上面的公式，矩阵为 $W$ 的一层
+贡献项 $-\log |\det W|$（对非线性层，$W$ 由其导数矩阵代替）。流的设计使这
+些行列式便宜，例如让每层的矩阵是三角的，使行列式就是对角线之积。
+
+
+\paragraph{检测信息丢失。}
+零行列式意味着方阵至少把一个方向完全坍缩：不同输入可以产生相同输出。但
+小行列式并不一定意味着变换接近奇异。行列式度量整体的体积缩放，而非每个
+单独方向被拉伸或压缩多少。
+
+例如，考虑
+\[
+A = \begin{bmatrix}
+0.001 & 0 \\
+0 & 0.001
+\end{bmatrix},
+\qquad
+B = \begin{bmatrix}
+0.000001 & 0 \\
+0 & 1
+\end{bmatrix}.
+\]
+两者的行列式都是 $10^{-6}$，但效果不同。矩阵 $A$ 把每个方向同等收缩，而
+$B$ 几乎把一个方向压扁、却让另一个保持不变。
+
+要理解这些差异，我们需要 \Cref{chap:ch04} 引入的\emph{奇异值}。最小奇异值
+度量最少的拉伸量，而条件数度量矩阵在不同方向上缩放得有多不均匀。在研究
+可逆性与数值敏感性时，这些量比单独的行列式更有信息量。
+
+
+\begin{aibox}
+  库与论文几乎总是使用\emph{对数}行列式 $\log |\det A|$ 而非 $\det A$。乘
+  积规则变成和，$\log |\det(AB)| = \log |\det A| + \log |\det B|$，这自然
+  融入对数似然，且对三角矩阵它只是 $\sum_i \log |a_{ii}|$。它还避免了让大
+  矩阵的原始行列式无用的上溢与下溢。
+\end{aibox}
+
+\subsection{代码实现：行列式与逆}
+\label{sec:ch03-det-code}
+
+\texttt{np.linalg.det} 计算行列式，\texttt{np.linalg.inv} 计算逆。这里是它
+们在本节例子上的表现：
+
+\begin{lstlisting}
+A = np.array([[2.0, -1.0],
+              [1.0,  1.0]])
+
+np.linalg.det(A)                  # 2.9999999999999996，即 3
+A_inv = np.linalg.inv(A)          # [[ 0.333, 0.333], [-0.333, 0.667]]
+A_inv @ np.array([0.0, 3.0])      # [1., 2.]
+np.allclose(A_inv @ A, np.eye(2)) # True
+
+M = np.array([[2.0, 0.0, 1.0],
+              [1.0, 3.0, 2.0],
+              [0.0, 1.0, 1.0]])
+np.linalg.det(M)                  # 2.9999999999999996
+\end{lstlisting}
+
+结果在最后一位有偏差，因为库用浮点消元而非精确公式计算行列式。
+\Cref{sec:ch03-det-nd} 的性质在随机矩阵上很容易核对：
+
+\begin{lstlisting}
+rng = np.random.default_rng(0)
+P = rng.standard_normal((3, 3))
+Q = rng.standard_normal((3, 3))
+det = np.linalg.det
+
+np.isclose(det(P @ Q), det(P) * det(Q))   # True
+np.isclose(det(P.T), det(P))              # True
+det(3 * A), 3**2 * det(A)                 # 27.0, 27.0：不是 3 * det(A)
+np.linalg.solve(A, np.array([0.0, 3.0]))  # [1., 2.]，无需形成 A_inv
+\end{lstlisting}
+
+\begin{warning}
+  计算出的行列式是矩阵是否可逆的糟糕检验。矩阵
+  $\bigl[\begin{smallmatrix} 1 & 2 \\ 3 & 6 \end{smallmatrix}\bigr]$ 的第二
+  列恰好是第一列的两倍，但 \texttt{np.linalg.det} 因舍入返回约
+  $-3.3 \times 10^{-16}$ 而非 $0$。另一个方向，$0.1 I_{400}$ 完全可逆，但
+  其行列式 $10^{-400}$ 对浮点数太小，返回为 \texttt{0.0}。行列式的大小不能
+  可靠地说明矩阵有多接近奇异；\Cref{chap:ch04} 给出更好的度量——条件数。
+\end{warning}
+
+对大矩阵，用 \texttt{np.linalg.slogdet}，它分别返回符号与绝对值的对数，从
+不上溢：
+
+\begin{lstlisting}
+B = 0.1 * np.eye(400)
+np.linalg.det(B)                  # 0.0  (下溢)
+sign, logdet = np.linalg.slogdet(B)
+sign, logdet                      # 1.0, -921.03 = 400 * log(0.1)
+\end{lstlisting}
+
+PyTorch 在 \texttt{torch.linalg} 下提供同样的三个函数，且都能被微分，这正是
+归一化流所依赖的。
+
+\section{总结}
+\label{sec:ch03-summary}
+
+\begin{itemize}
+  \item 数据点、图像、嵌入、参数与梯度都是 $\R^n$ 中的向量。分量的顺序是
+    固定约定，只有同长度的向量才能相加或比较。
+  \item \emph{内积} $\vect{x}^\top \vect{y} = \sum_i x_i y_i$ 对称且线性，而
+    $\vect{x}^\top \vect{x} = \|\vect{x}\|^2$ 是长度的平方。
+  \item 几何上，$\vect{x}^\top \vect{y} = \|\vect{x}\| \, \|\vect{y}\|
+    \cos \theta$。其符号说明两个向量是指向同向、正交还是反向，且柯西--施瓦
+    茨不等式 $|\vect{x}^\top \vect{y}| \le \|\vect{x}\| \, \|\vect{y}\|$ 随
+    之而来。对单位向量 $\vect{u}$，$\vect{u}^\top \vect{y}$ 是 $\vect{y}$
+    在 $\vect{u}$ 方向上延伸的距离。
+  \item 在人工智能中，内积以加权和 $\vect{w}^\top \vect{x} + b$、嵌入之间
+    的\emph{余弦相似度}以及注意力分数 $\vect{q}^\top \vect{k}$ 的形式出现。
+  \item $m \times n$ 矩阵是 $\R^m$ 中的 $n$ 个列向量，或 $\R^n$ 中的 $m$ 个
+    行向量。数据矩阵每行一个样本、每列一个特征；权重矩阵每行一个输出神经
+    元。转置交换行与列。
+  \item 乘积 $A\vect{x}$ 有两种读法：分量 $i$ 是第 $i$ 行与 $\vect{x}$ 的内
+    积，而整个向量是列的组合 $x_1 \vect{a}_1 + \dots + x_n \vect{a}_n$。
+  \item 映射 $\vect{x} \mapsto A\vect{x}$ 是\emph{线性变换}，且每个线性变换
+    都是一个矩阵，其列是 $\vect{e}_1, \dots, \vect{e}_n$ 的像。在平面上，矩
+    阵缩放、旋转、剪切、反射与投影，但从不弯折。平移与 ReLU 不是线性的。
+  \item \emph{矩阵乘积} $AB$ 是复合“施加 $B$，再施加 $A$”，
+    $(AB)_{ij} = \vect{r}_i^\top \vect{b}_j$。它可以逐元素、逐列、逐行读，
+    或作为外积之和读。
+  \item 矩阵乘法结合且分配但不可交换，且 $(AB)^\top = B^\top A^\top$。一串
+    乘积的所有求值顺序给出相同结果，但代价不同：从向量那一侧乘。
+  \item 批次上的层是 $XW^\top + \vect{b}$，堆叠的线性层若无非线性分隔就坍缩
+    成一个矩阵，$EE^\top$ 与 $QK^\top$ 一次算出所有成对内积。代码中对这些
+    乘积用 \texttt{@}；\texttt{*} 逐元素相乘。
+  \item \emph{行列式}是方阵缩放面积与体积的倍数，若翻转定向则带负号。对
+    $2 \times 2$ 矩阵它是 $ad - bc$。它满足 $\det(AB) = \det A \cdot \det
+    B$ 与 $\det A^\top = \det A$，三角矩阵的行列式是其对角线之积，且
+    $\det(cA) = c^n \det A$。
+  \item 矩阵\emph{可逆}当且仅当 $\det A \ne 0$，即当它不压扁空间时。此时
+    $\det(A^{-1}) = 1 / \det A$ 且 $(AB)^{-1} = B^{-1} A^{-1}$。要解
+    $A\vect{x} = \vect{b}$，调用求解器而非形成 $A^{-1}$。
+  \item 行列式在变量替换下缩放概率密度，归一化流正是这样计算似然的。代码
+    中用 \texttt{slogdet}，且不要用行列式的大小判断矩阵有多接近奇异。
+\end{itemize}

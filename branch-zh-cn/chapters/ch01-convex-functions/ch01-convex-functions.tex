@@ -1,0 +1,827 @@
+\chapter{凸函数}
+\label{chap:ch01}
+
+% 本章目标：建立对凸性的直观理解（一个没有假底部的碗），并说明为何
+% 它是简单优化问题与困难优化问题之间的分界线。
+
+\section{凸性为何对人工智能重要}
+\label{sec:ch01-why}
+
+在机器学习中，训练一个模型意味着最小化一个\emph{损失} $L(\vect{\theta})$，
+一个衡量参数为 $\vect{\theta} \in \R^d$ 的模型对数据拟合得有多差的单
+个数字。$L$ 的图象常被称为\emph{损失景观}（loss landscape）：参数空间
+上的一片曲面，其谷底是好的模型。梯度下降就像雾中的徒步者那样探索这片
+景观——感受脚下的坡度并朝下坡走。这种策略只利用局部信息，因此一般情
+况下它可能停在一个小洼地的底部，而更深的谷底在视野之外；它停在哪里取
+决于从哪里出发。凸函数恰恰是那些不可能发生这种情况的函数。凸景观是一
+个没有假底部的碗：每个局部极小值都是全局极小值。在适当的条件下，斜率
+为零的任何点都是最优的，梯度下降从任何起点都能到达最佳模型。对于凸问
+题，我们可以证明训练收敛得有多快，可以认证一个答案是最优的，并期望每
+次运行都得到相同的结果。
+
+深度网络放弃了这一保证。它们的损失对权重而言不是凸的，其景观包含鞍点
+、平台以及许多彼此不同的极小值。凸性对它们仍然重要，体现在三个方面。
+首先，损失本身——如平方误差与交叉熵——对模型的\emph{输出}而言是凸的；
+非凸性来自产生这些输出的网络，看清这一分裂就能知道困难所在。其次，在
+一个好的极小值附近，光滑的损失看起来像一个凸碗，因此凸分析解释了训练
+在其最后阶段的表现，并指导诸如学习率之类的选择。第三，许多标准技术，
+包括细致的初始化、动量、自适应步长与归一化层，都可以理解为让非凸景观
+表现得更像凸景观的方法。凸函数是衡量每一个更难问题的基准，本章建立的
+正是识别它们的直观。
+
+\begin{aibox}
+  线性回归、逻辑回归与支持向量机（SVM）~\cite{cortes1995svm} 在其标准
+  形式下都归结为凸优化问题。对于凸目标，每个局部极小值都是全局的。因此
+  ，借助适当的优化方法与条件，我们能够找到全局最优解，而无需担心次优的
+  局部极小值。深度神经网络通常不具备这一保证。
+\end{aibox}
+
+\section{你在人工智能中随处可见的函数}
+\label{sec:ch01-ai-functions}
+
+神经网络由少量的积木块组装而成。大部分工作由线性映射完成，它们把输入
+乘以权重并相加。在这些映射之间，安放着几个固定的非线性函数，把原始的
+分数变成决策、概率或特征。本节介绍其中的四个：符号函数、sigmoid、整流
+线性单元（ReLU）与 softmax。前三个接受一个数并返回一个数，
+\Cref{fig:ch01-activations} 把它们并排展示。softmax 则接受一整个分数向
+量。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \pgfplotsset{
+      act/.style={
+        width=0.36\textwidth, height=0.32\textwidth,
+        axis lines=middle, axis on top,
+        x label style={anchor=west}, y label style={anchor=south},
+        title style={yshift=2ex},
+        yticklabel style={fill=white, inner sep=1pt},
+      },
+    }
+    \begin{axis}[
+      act, name=sgn, xmin=-3, xmax=3, ymin=-1.5, ymax=1.5,
+      xtick={-2,2}, ytick={-1,1}, xlabel={$x$}, ylabel={$\operatorname{sign} x$},
+      title={(a) sign},
+    ]
+      \addplot[very thick, blue!60!black, domain=-3:0] {-1};
+      \addplot[very thick, blue!60!black, domain=0:3] {1};
+      \draw[blue!60!black, fill=white] (axis cs:0,-1) circle (2pt);
+      \draw[blue!60!black, fill=white] (axis cs:0,1) circle (2pt);
+      \fill[blue!60!black] (axis cs:0,0) circle (2pt);
+    \end{axis}
+    \begin{axis}[
+      act, name=sig, at={(sgn.east)}, anchor=west, xshift=0.6cm,
+      xmin=-6, xmax=6, ymin=-0.3, ymax=1.4,
+      xtick={-4,4}, ytick={0.5,1}, xlabel={$x$}, ylabel={$\sigma(x)$},
+      title={(b) sigmoid},
+    ]
+      \addplot[dashed, gray, domain=-6:6] {1};
+      \addplot[thick, dashed, orange!80!black, domain=-6:6, samples=200]
+        {1/(1+exp(-4*x))};
+      \addplot[very thick, blue!60!black, domain=-6:6, samples=100]
+        {1/(1+exp(-x))};
+    \end{axis}
+    \begin{axis}[
+      act, at={(sig.east)}, anchor=west, xshift=0.6cm,
+      xmin=-3, xmax=3, ymin=-1, ymax=3.2,
+      xtick={-2,2}, ytick={1,2}, xlabel={$x$}, ylabel={$\operatorname{ReLU}(x)$},
+      title={(c) ReLU},
+    ]
+      \addplot[very thick, blue!60!black, domain=-3:3, samples=61]
+        {max(0,x)};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{人工智能中贯穿使用的三个标量函数。(a) 符号函数在原点处从
+    $-1$ 跳到 $1$；实心点标出 $\operatorname{sign} 0 = 0$。(b) sigmoid
+    （实线）是阶梯的光滑版本。虚线曲线 $\sigma(4x)$ 表明，缩放输入会使
+    它更陡、更像阶梯。(c) ReLU 对负输入取零，对正输入取恒等。}
+  \label{fig:ch01-activations}
+\end{figure}
+
+\paragraph{符号函数。}
+把分数变成决策的最简单方法是看它的符号：
+\[
+  \operatorname{sign} x =
+  \begin{cases}
+    1 & x > 0, \\
+    0 & x = 0, \\
+    -1 & x < 0.
+  \end{cases}
+\]
+它的定义域是 $\R$，值域是三元素集合 $\{-1, 0, 1\}$。
+\emph{感知机}（perceptron）——最早的几种学习算法之一——就是施加在输入
+加权和上的符号函数：给定特征向量 $\vect{x}$、权重 $\vect{w}$ 与偏移
+$b$，它预测的类别为
+\[
+  \hat{y} = \operatorname{sign}(\vect{w}^\top \vect{x} + b).
+\]
+符号函数也出现在优化器内部。例如，Lion 优化器让每个参数沿其更新的符号
+所给的方向移动一个固定的步长。
+
+\Cref{fig:ch01-activations}(a) 的图象说明了为何符号函数很少用在训练好
+的网络的层内部。除了在 $0$ 处跳跃外，它处处平坦。对权重的微小改动几乎
+从不改变输出，因此该函数不提供关于哪个方向能改进模型的任何信号。用梯
+度下降学习（\Cref{sec:ch02-gd}）需要输出对其输入做出平滑响应的函数。下
+一个函数就是得到这种函数的标准方法。
+
+\paragraph{sigmoid。}
+\emph{sigmoid}，也称\emph{逻辑函数}（logistic function），是
+\[
+  \sigma(x) = \frac{1}{1 + e^{-x}}.
+\]
+它的定义域是 $\R$，值域是 $(0, 1)$。大的正输入给出接近 $1$ 的输出，大
+的负输入给出接近 $0$ 的输出，且 $\sigma(0) = \tfrac12$。
+\Cref{fig:ch01-activations}(b) 的图象是一条 S 形曲线，看起来像把跳跃抹
+平的符号函数。二者密切相关：当 $k \to \infty$ 时，更陡的 sigmoid
+$\sigma(kx)$ 逼近从 $0$ 到 $1$ 的阶梯。另一个有用的性质直接由定义推出：
+\[
+  \sigma(-x) = 1 - \sigma(x).
+\]
+
+由于它的输出严格介于 $0$ 与 $1$ 之间，sigmoid 把任何实值分数变成一个概
+率。\emph{逻辑回归}将样本属于正类的概率建模为
+\[
+  P(y = 1 \mid \vect{x}) = \sigma(\vect{w}^\top \vect{x} + b),
+\]
+并由上面的对称性，$P(y = 0 \mid \vect{x}) = \sigma(-(\vect{w}^\top
+\vect{x} + b))$。对 sigmoid 求逆得到\emph{logit} 函数
+$\sigma^{-1}(p) = \log\bigl(p / (1 - p)\bigr)$，它把一个概率映射回分数
+。这就是为什么模型在任何 sigmoid 或 softmax 之前产生的原始分数被称为
+\emph{logits}。
+
+\paragraph{整流线性单元。}
+\emph{ReLU} 保留正输入，把负输入换成零：
+\[
+  \operatorname{ReLU}(x) = \max(0, x).
+\]
+它的定义域是 $\R$，值域是 $[0, \infty)$。\Cref{fig:ch01-activations}(c)
+的图象由两段直线组成，在原点处交汇成一个角。ReLU 是深度网络隐藏层的默
+认激活函数，原因有二。它计算开销小，且对于正输入它的斜率恒为 $1$，而
+sigmoid 在两端都会变平。在深度网络中，信号必须穿过许多层，每一层中的平
+坦区域叠加起来会停止学习。ReLU 在负侧的平坦区域对单个单元有同样效果：
+一个对每个训练样本输入都为负的单元，会对所有样本输出 $0$ 并停止学习，
+这种故障被称为\emph{死亡神经元}（dead neuron）。
+
+\emph{泄漏 ReLU}（leaky ReLU）~\cite{maas2013rectifier} 通过给负侧一个
+小斜率而非平坦来修复这一点：
+\[
+  \operatorname{LeakyReLU}_\alpha(x) = \max(\alpha x, x)
+  = \begin{cases}
+    x & x \ge 0, \\
+    \alpha x & x < 0,
+  \end{cases}
+\]
+其中 $\alpha$ 是一个小常数，通常为 $0.01$。\Cref{fig:ch01-leaky-relu}
+将它（取 $\alpha = 0.1$）与 ReLU 做了比较。它的值域是整个 $\R$，斜率从
+不为零：正输入时为 $1$，负输入时为 $\alpha$。输入为负的单元仍会传回一
+个小信号，因此它能够恢复而不是死亡。令 $\alpha = 0$ 就回到普通的 ReLU
+。诸如 GELU~\cite{hendrycks2016gelu} 之类的光滑变体（用于大多数
+Transformer 中）走了另一条路：它们把拐角稍微弯折，并让小的负输入通过。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.5\textwidth, height=0.4\textwidth,
+      axis lines=middle,
+      x label style={anchor=west}, y label style={anchor=south},
+      yticklabel style={fill=white, inner sep=1pt},
+      xmin=-3, xmax=3, ymin=-1, ymax=3.2,
+      xtick={-2,2}, ytick={1,2}, xlabel={$x$},
+      ylabel={$\operatorname{LeakyReLU}_{0.1}(x)$},
+    ]
+      \addplot[thick, dashed, orange!80!black, domain=-3:0] {0};
+      \addplot[very thick, blue!60!black, domain=-3:3, samples=61]
+        {max(0.1*x,x)};
+      \node[anchor=north west, font=\small] at (axis cs:-2.9,-0.45)
+        {斜率 $\alpha$};
+      \node[anchor=south east, font=\small] at (axis cs:1.9,2)
+        {斜率 $1$};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{$\alpha = 0.1$ 时的泄漏 ReLU（实线）。对负输入它保留一个小斜
+    率 $\alpha$，而不是 ReLU（虚线）的平坦零值，因此它的斜率从不为零。}
+  \label{fig:ch01-leaky-relu}
+\end{figure}
+
+ReLU 也是我们的第一个“凸但不光滑”的函数的例子。它之所以凸，是因为它
+是两个线性函数 $0$ 与 $x$ 的最大值。对 $0 \le \alpha \le 1$，同样的论证
+表明泄漏 ReLU——$\alpha x$ 与 $x$ 的最大值——也是凸的。
+
+\paragraph{softmax。}
+一个有 $n$ 个类别的分类器产生一个含 $n$ 个 logits 的向量
+$\vect{z} = (z_1, \dots, z_n)$，每个类别一个分数，并需要把它们变成概率
+分布。\emph{softmax} 完成这件事：
+\[
+  \operatorname{softmax}(\vect{z})_i = \frac{e^{z_i}}{\sum_{j=1}^n e^{z_j}},
+  \qquad i = 1, \dots, n.
+\]
+取指数使每个分量都为正，除以总和使分量相加等于 $1$。因此 softmax 是从
+$\R^n$ 到\emph{概率单纯形}
+\[
+  \Delta_n = \Bigl\{\, \vect{p} \in \R^n : p_i \ge 0 \text{ 对所有 } i,\
+  \textstyle\sum_{i=1}^n p_i = 1 \,\Bigr\}
+\]
+的函数，即 $n$ 个结果上所有概率分布的集合。它的输出从不恰好为 $0$，因
+此其值域是 $\Delta_n$ 中每个 $p_i > 0$ 的那部分。更大的 logits 得到更大
+的概率，且类别的顺序得以保持。
+
+softmax 的三个性质反复出现。
+\begin{itemize}
+  \item \emph{平移不变性。} 给每个 logit 加上同一个常数 $c$ 不改变输出
+    ，因为因子 $e^c$ 在分子与分母之间约掉：
+    $\operatorname{softmax}(\vect{z} + c\vect{1}) =
+    \operatorname{softmax}(\vect{z})$。只有 logits 之间的差值才重要。
+  \item \emph{它推广了 sigmoid。} 有两个类别时，
+    \[
+      \operatorname{softmax}(z_1, z_2)_1 = \frac{e^{z_1}}{e^{z_1} + e^{z_2}}
+      = \frac{1}{1 + e^{-(z_1 - z_2)}} = \sigma(z_1 - z_2).
+    \]
+  \item \emph{温度。} 在施加 softmax 之前把 logits 除以温度 $T > 0$，可
+    以控制结果的尖锐程度。当 $T \to 0$ 时，输出逼近一个 one-hot 向量，
+    把全部质量放在最大的 logit 上，与 $\argmax$ 的答案相同。当
+    $T \to \infty$ 时，它逼近均匀分布。\Cref{fig:ch01-softmax} 给出了一
+    个例子。“softmax”这个名字正来自这种行为：它是取最大值的柔和、光滑
+    版本。
+\end{itemize}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      ybar, bar width=9pt, width=0.75\textwidth, height=0.3\textwidth,
+      ymin=0, ymax=1, enlarge x limits=0.18,
+      symbolic x coords={1,2,3,4}, xtick=data,
+      xticklabels={{$z_1 = 2$}, {$z_2 = 1$}, {$z_3 = 0.5$}, {$z_4 = -1$}},
+      ylabel={概率}, ytick={0,0.5,1},
+      legend style={at={(0.98,0.95)}, anchor=north east, draw=none},
+      legend cell align=left,
+    ]
+      \addplot[fill=blue!60!black, draw=none]
+        coordinates {(1,0.842) (2,0.114) (3,0.042) (4,0.002)};
+      \addplot[fill=blue!35, draw=none]
+        coordinates {(1,0.609) (2,0.224) (3,0.136) (4,0.030)};
+      \addplot[fill=blue!12, draw=blue!40]
+        coordinates {(1,0.322) (2,0.263) (3,0.238) (4,0.177)};
+      \legend{$T = 0.5$, $T = 1$, $T = 5$}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{logits $\vect{z} = (2, 1, 0.5, -1)$ 在三个温度下的 softmax。低
+    温把概率集中在最大的 logit 上；高温把它摊开。}
+  \label{fig:ch01-softmax}
+\end{figure}
+
+\begin{aibox}
+  softmax 出现在三个核心位置。它是几乎所有分类器的最后一层，把 logits
+  变成类别概率。它是 Transformer~\cite{vaswani2017attention} 中注意力机
+  制的核心，在那里它把相似度分数变成和为 $1$ 的权重。而当语言模型生成
+  文本时，它从其词表上的 softmax 中采样每一个下一个 token；聊天机器人
+  里的“温度”设置正是上面的 $T$。
+\end{aibox}
+
+平移不变性有一个实际用途。直接计算 $e^{z_i}$ 对仅 $1000$ 的 logits 就
+会溢出，但先减去最大的 logit 既保持答案不变，又使每个指数至多为 $0$。
+每个深度学习库都以这种方式计算 softmax：
+
+\begin{lstlisting}
+import numpy as np
+
+def softmax_naive(z):
+    e = np.exp(z)
+    return e / e.sum()
+
+def softmax(z):
+    e = np.exp(z - z.max())   # 平移，使最大的 logit 为 0
+    return e / e.sum()
+
+z = np.array([1000.0, 999.0, 998.0])
+softmax_naive(z)   # array([nan, nan, nan])  (exp 溢出为 inf)
+softmax(z)         # 约为 [0.665, 0.245, 0.090]
+\end{lstlisting}
+
+\Cref{tab:ch01-ai-functions} 总结了这四个函数。
+
+\begin{table}[ht]
+  \centering
+  \caption{人工智能中贯穿使用的四个函数。}
+  \label{tab:ch01-ai-functions}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    函数 & 定义域 & 值域 & 典型用途 \\
+    \midrule
+    $\operatorname{sign} x$ & $\R$ & $\{-1, 0, 1\}$ & 感知机、基于符号的优化器 \\
+    $\sigma(x)$ & $\R$ & $(0, 1)$ & 二分类、门控 \\
+    $\operatorname{ReLU}(x)$ & $\R$ & $[0, \infty)$ & 隐藏层激活 \\
+    $\operatorname{softmax}(\vect{z})$ & $\R^n$ & $\{\vect{p} \in \Delta_n : p_i > 0\}$ & 多分类输出、注意力 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{凸函数的定义}
+\label{sec:ch01-definition}
+
+非正式地说，凸函数形如一个碗：处处向上弯曲，没有假底部。定义把这幅图
+景变成一个关于平均的不等式。
+
+\begin{definition}[凸函数]
+  \label{def:convex}
+  设函数 $f\colon \dom f \to \R$，其中 $\dom f$ 是一个凸集。若对所有的
+  $x, y \in \dom f$ 与所有的 $\theta \in [0,1]$，
+  \begin{equation}
+    f\bigl(\theta x + (1-\theta) y\bigr) \le \theta f(x) + (1-\theta) f(y).
+    \label{eq:convex}
+  \end{equation}
+  则称 $f$ 是\emph{凸}的。
+\end{definition}
+
+数 $\theta x + (1 - \theta) y$ 是两个输入的加权平均：当 $\theta = 0$ 时
+它等于 $y$，当 $\theta = 1$ 时等于 $x$，否则介于两者之间。
+式~\eqref{eq:convex} 的左边在这个平均输入处求 $f$ 的值。右边则对两个输
+出取同样的加权平均。因此定义说的是：
+\begin{center}
+  \emph{对平均输入的 $f$ 值，至多是 $f$ 值的平均。}
+\end{center}
+这里 $\dom f$ 表示 $f$ 的\emph{定义域}，即其允许输入之集合；一个集合若
+包含其任意两点之间的直线段，则为\emph{凸}集；在实数轴上，凸集就是区间
+。要求 $\dom f$ 为凸，保证了平均后的输入仍在定义域内，于是左边有意义。
+对 $f\colon \R^n \to \R$ 定义读法相同，此时 $x$ 与 $y$ 是向量；多参数
+损失函数正是用这个不等式来判定的。
+
+作为快速检验，取 $f(x) = x^2$、$x = -1$、$y = 3$ 与 $\theta = \tfrac12$。
+平均输入为 $1$，因此左边是 $f(1) = 1$，而右边是 $\tfrac12 \bigl(f(-1) +
+f(3)\bigr) = \tfrac12 (1 + 9) = 5$。确有 $1 \le 5$。当然，一次检验说明不
+了什么；凸性要求不等式对\emph{每一}组 $x$、$y$ 与 $\theta$ 都成立。下面
+的例子在一般情况下证明了它。\Cref{fig:ch01-convex-examples} 展示了它们
+的图象。
+
+\begin{example}[仿射函数]
+  \label{ex:ch01-affine}
+  设 $f(x) = ax + b$。由于 $\theta b + (1 - \theta) b = b$，
+  \[
+    f\bigl(\theta x + (1 - \theta) y\bigr)
+    = a\bigl(\theta x + (1 - \theta) y\bigr) + b
+    = \theta (a x + b) + (1 - \theta)(a y + b)
+    = \theta f(x) + (1 - \theta) f(y).
+  \]
+  不等式以等号成立，因此每个仿射函数都是凸的。同样的计算对
+  $f(\vect{x}) = \vect{w}^\top \vect{x} + b$（$\R^n$ 上的线性模型分数）也
+  成立。
+\end{example}
+
+\begin{example}[平方]
+  \label{ex:ch01-square}
+  设 $f(x) = x^2$。从右边减去式~\eqref{eq:convex} 的左边并展开：
+  \begin{align*}
+    \theta x^2 + (1 - \theta) y^2 - \bigl(\theta x + (1 - \theta) y\bigr)^2
+    &= \theta (1 - \theta) x^2 + \theta (1 - \theta) y^2
+       - 2 \theta (1 - \theta) x y \\
+    &= \theta (1 - \theta) (x - y)^2 .
+  \end{align*}
+  $\theta (1 - \theta)$ 与 $(x - y)^2$ 都非负，因此差非负，$x^2$ 是凸的
+  。这正是平方误差 $(y - \hat{y})^2$ 是凸损失的原因。
+\end{example}
+
+\begin{example}[绝对值]
+  \label{ex:ch01-abs}
+  设 $f(x) = |x|$。由三角不等式，且因 $\theta$ 与 $1 - \theta$ 非负，
+  \[
+    \bigl|\theta x + (1 - \theta) y\bigr|
+    \le |\theta x| + |(1 - \theta) y|
+    = \theta |x| + (1 - \theta) |y|.
+  \]
+  因此 $|x|$ 是凸的，尽管它在 $0$ 处有个角。它是 $L_1$ 惩罚
+  $\sum_i |w_i|$ 的积木块。
+\end{example}
+
+\begin{example}[指数]
+  \label{ex:ch01-exp}
+  设 $f(x) = e^x$。证明依赖于对一切实数 $t$ 成立的不等式
+  $e^t \ge 1 + t$，它由 $e^t = \lim_{n \to \infty} (1 + t/n)^n$ 与伯努利
+  不等式 $(1 + t/n)^n \ge 1 + t$（在 $n \ge |t|$ 时成立）推出。记
+  $m = \theta x + (1 - \theta) y$ 为平均输入。则
+  \[
+    e^x = e^m e^{x - m} \ge e^m (1 + x - m)
+    \qquad\text{且}\qquad
+    e^y = e^m e^{y - m} \ge e^m (1 + y - m).
+  \]
+  第一个不等式乘以 $\theta$，第二个乘以 $1 - \theta$；二者都非负，因此
+  不等式保持。相加得
+  \[
+    \theta e^x + (1 - \theta) e^y
+    \ge e^m \bigl(1 + \theta x + (1 - \theta) y - m\bigr)
+    = e^m
+    = e^{\theta x + (1 - \theta) y},
+  \]
+  因为 $\theta x + (1 - \theta) y - m = 0$。所以 $e^x$ 是凸的。例如，取
+  $x = 0$、$y = 2$ 与 $\theta = \tfrac12$，式~\eqref{eq:convex} 的左边是
+  $e^1 \approx 2.72$，右边是 $\tfrac12(1 + e^2) \approx 4.19$。
+\end{example}
+
+\begin{example}[一个非凸函数]
+  \label{ex:ch01-cubic}
+  要证明一个函数\emph{不}凸，一次失败就足够。设 $f(x) = x^3$、$x = -2$
+  、$y = 0$ 与 $\theta = \tfrac12$。左边是 $f(-1) = -1$，右边是
+  $\tfrac12(-8 + 0) = -4$。由于 $-1 > -4$，不等式~\eqref{eq:convex} 不成
+  立。然而若把定义域限制在 $[0, \infty)$ 上，$x^3$ 是凸的；定义域是问题
+  的一部分。
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \pgfplotsset{
+      fn/.style={
+        width=0.42\textwidth, height=0.32\textwidth,
+        axis lines=middle, axis on top,
+        xlabel={$x$}, x label style={anchor=west},
+        title style={yshift=1.5ex},
+        tick label style={font=\footnotesize},
+        yticklabel style={fill=white, inner sep=1pt},
+      },
+      graph/.style={very thick, blue!60!black, samples=100},
+      chord/.style={thick, orange!85!black},
+      ends/.style={orange!85!black, mark=*, mark size=1.8pt, only marks},
+    }
+    \begin{axis}[fn, name=sq, xmin=-2.2, xmax=3.8, ymin=-1, ymax=10,
+        xtick={-1,3}, ytick={1,9}, title={(a) $x^2$}]
+      \addplot[graph, domain=-2.2:3.2] {x^2};
+      \addplot[chord] coordinates {(-1,1) (3,9)};
+      \addplot[ends] coordinates {(-1,1) (3,9)};
+    \end{axis}
+    \begin{axis}[fn, name=ab, at={(sq.east)}, anchor=west, xshift=1.2cm,
+        xmin=-2.8, xmax=2.8, ymin=-0.5, ymax=3,
+        xtick={-2,1}, ytick={1,2}, title={(b) $|x|$}]
+      \addplot[graph, domain=-2.6:2.6, samples=3] {abs(x)};
+      \addplot[chord] coordinates {(-2,2) (1,1)};
+      \addplot[ends] coordinates {(-2,2) (1,1)};
+    \end{axis}
+    \begin{axis}[fn, name=ex, at={(sq.south)}, anchor=north, yshift=-1.4cm,
+        xmin=-2.2, xmax=2.8, ymin=-1, ymax=10,
+        xtick={1,2}, ytick={1,5}, title={(c) $e^x$}]
+      \addplot[graph, domain=-2.2:2.3] {exp(x)};
+      \addplot[chord] coordinates {(0,1) (2,7.389)};
+      \addplot[ends] coordinates {(0,1) (2,7.389)};
+    \end{axis}
+    \begin{axis}[fn, at={(ex.east)}, anchor=west, xshift=1.2cm,
+        xmin=-2.5, xmax=2, ymin=-10, ymax=6,
+        xtick={-2,1}, ytick={-8,-4,4}, title={(d) $x^3$：非凸}]
+      \addplot[graph, domain=-2.2:1.75] {x^3};
+      \addplot[thick, red!70!black] coordinates {(-2,-8) (0,0)};
+      \addplot[red!70!black, mark=*, mark size=1.8pt, only marks]
+        coordinates {(-2,-8) (0,0)};
+      \draw[dashed, red!70!black] (axis cs:-1,-4) -- (axis cs:-1,-1);
+    \end{axis}
+  \end{tikzpicture}
+  \caption{\Cref{ex:ch01-square,ex:ch01-abs,ex:ch01-exp,ex:ch01-cubic} 中
+    各函数的图象（蓝色），每个都带一条连接图象上两点的弦。(a)--(c) 这些
+    函数是凸的，每条弦都在图象之上或贴着图象。(d) 对于 $x^3$，从
+    $x = -2$ 到 $x = 0$ 的弦位于图象\emph{下方}；$x = -1$ 处的虚线缺口正
+    是 \Cref{ex:ch01-cubic} 中算出的那个失败。}
+  \label{fig:ch01-convex-examples}
+\end{figure}
+
+\subsection{几何图景：弦在图象上方}
+\label{sec:ch01-chord}
+
+不等式~\eqref{eq:convex} 有一幅图。对 $f\colon \R \to \R$，在图象上标出
+两个点 $(x, f(x))$ 与 $(y, f(y))$，并用一条直线段连接它们，这条线段称为
+\emph{弦}（chord）。当 $\theta$ 从 $0$ 到 $1$ 变化时，点
+\[
+  \bigl(\theta x + (1 - \theta) y,\ \theta f(x) + (1 - \theta) f(y)\bigr)
+\]
+沿弦从一端走到另一端，因为两个坐标都是同一个加权平均。在输入
+$z = \theta x + (1 - \theta) y$ 处，式~\eqref{eq:convex} 的右边因此是弦的
+高度，而左边 $f(z)$ 是图象的高度（\Cref{fig:ch01-chord}）。定义说的是：
+\begin{center}
+  \emph{$f$ 是凸的，当且仅当每条弦都在图象之上或贴着图象。}
+\end{center}
+这是凭眼力即可使用的检验。在 \Cref{fig:ch01-convex-examples} 中，
+$x^2$、$|x|$ 与 $e^x$ 的每条弦都保持在图象上方，而对 $x^3$，负数上方的
+一条弦下探到图象之下。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.65\textwidth, height=0.42\textwidth,
+      axis lines=left, axis on top,
+      xmin=0, xmax=5.2, ymin=0, ymax=4.4,
+      xtick={0.8,2.28,4.5}, xticklabels={$x$, $z$, $y$},
+      ytick=\empty, ylabel={$f$},
+      y label style={rotate=-90, at={(axis description cs:0,1)},
+        anchor=south},
+    ]
+      \addplot[very thick, blue!60!black, domain=0.1:5, samples=100]
+        {0.35*(x-2)^2 + 1};
+      \addplot[thick, orange!85!black] coordinates {(0.8,1.504) (4.5,3.1875)};
+      \addplot[orange!85!black, mark=*, mark size=2pt, only marks]
+        coordinates {(0.8,1.504) (4.5,3.1875)};
+      \draw[densely dashed, gray] (axis cs:2.28,0) -- (axis cs:2.28,2.1774);
+      \fill[blue!60!black] (axis cs:2.28,1.0274) circle (2pt);
+      \fill[orange!85!black] (axis cs:2.28,2.1774) circle (2pt);
+      \node[anchor=south east, font=\small] at (axis cs:2.2,2.25)
+        {$\theta f(x) + (1 - \theta) f(y)$};
+      \node[anchor=north west, font=\small] at (axis cs:2.35,0.98)
+        {$f(z)$};
+      \node[blue!60!black, anchor=west] at (axis cs:4.6,4.0) {$f$};
+      \node[orange!85!black, anchor=north west, font=\small]
+        at (axis cs:3.2,2.55) {弦};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{凸性的弦图景。在输入 $z = \theta x + (1 - \theta) y$（此处
+    $\theta = 0.6$）处，弦的高度为 $\theta f(x) + (1 - \theta) f(y)$，图
+    象的高度为 $f(z)$。不等式~\eqref{eq:convex} 说的是图象从不超过弦。}
+  \label{fig:ch01-chord}
+\end{figure}
+
+\subsection{严格凸与强凸}
+\label{sec:ch01-strict-strong}
+
+凸性允许弦沿其整个长度贴着图象；仿射函数以等号满足
+式~\eqref{eq:convex}。两个更强的条件排除了这种情况。
+
+\begin{definition}[严格凸]
+  \label{def:strictly-convex}
+  若对 $\dom f$ 中所有 $x \ne y$ 与所有 $\theta \in (0, 1)$，
+  \[
+    f\bigl(\theta x + (1 - \theta) y\bigr) < \theta f(x) + (1 - \theta) f(y)
+  \]
+  则称函数 $f$ 是\emph{严格凸}的。
+\end{definition}
+
+几何上，除端点外每条弦都严格位于图象之上：图象没有直线段。由
+\Cref{ex:ch01-square}，$x^2$ 的间隙为 $\theta (1 - \theta)(x - y)^2$，当
+$x \ne y$ 且 $0 < \theta < 1$ 时为正，因此 $x^2$ 是严格凸的。$e^x$ 也是
+。仿射函数不是，$|x|$ 也不是：对两个正输入，弦贴着图象
+（\Cref{fig:ch01-convex-examples}(b)）。
+
+严格凸对学习很重要，因为它锁定了答案。
+
+\begin{proposition}
+  \label{prop:ch01-unique-min}
+  严格凸函数至多有一个极小化点。
+\end{proposition}
+
+\begin{proof}
+  假设 $x \ne y$ 都是极小化点，且 $f(x) = f(y) = m$ 为 $f$ 的最小值。在
+  $\theta = \tfrac12$ 处的严格凸性给出
+  $f\bigl(\tfrac12 (x + y)\bigr) < \tfrac12 m + \tfrac12 m = m$，一个低于
+  最小值的值，这是不可能的。
+\end{proof}
+
+严格凸在实践中可能仍然偏弱。$e^x$ 的弦与图象之间的间隙为正，但在非常
+负的输入处图象近乎平坦，那里的每条弦也是如此。强凸要求一个不会消失的
+间隙。
+
+\begin{definition}[强凸]
+  \label{def:strongly-convex}
+  设 $m > 0$。若对 $\dom f$ 中所有 $x, y$ 与所有 $\theta \in [0, 1]$，
+  \[
+    f\bigl(\theta x + (1 - \theta) y\bigr)
+    \le \theta f(x) + (1 - \theta) f(y)
+      - \frac{m}{2}\, \theta (1 - \theta) (x - y)^2 .
+  \]
+  则称函数 $f$ 是\emph{$m$-强凸}的。对 $f\colon \R^n \to \R$，把
+  $(x - y)^2$ 换成 $\|\vect{x} - \vect{y}\|^2$。
+\end{definition}
+
+现在弦处处高出图象至少一个与端点间平方距离成正比的固定倍数。
+\Cref{ex:ch01-square} 表明 $x^2$ 以 $m = 2$ 满足这一点，同样地，
+$\tfrac{m}{2} x^2$ 是 $m$-强凸的。函数 $e^x$ 严格凸但不强凸，因为随着输
+入向左移动，它的间隙收缩到零。\Cref{tab:ch01-strict-strong} 对例子做了
+分类；每一列蕴含其前一列。
+
+\begin{table}[ht]
+  \centering
+  \caption{各例子在 $\R$ 上是否凸、严格凸、强凸。}
+  \label{tab:ch01-strict-strong}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    函数 & 凸 & 严格凸 & 强凸 \\
+    \midrule
+    $ax + b$ & 是 & 否 & 否 \\
+    $|x|$ & 是 & 否 & 否 \\
+    $e^x$ & 是 & 是 & 否 \\
+    $x^2$ & 是 & 是 & 是（$m = 2$） \\
+    $x^3$ & 否 & 否 & 否 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{aibox}
+  给一个凸损失加上 $L_2$ 惩罚 $\tfrac{\lambda}{2} \|\vect{w}\|^2$ 会使总和
+  成为 $\lambda$-强凸的，因为该惩罚贡献了它自己的
+  $\tfrac{\lambda}{2} \theta (1 - \theta) \|\vect{x} - \vect{y}\|^2$ 的间
+  隙。这就是为什么岭回归总有唯一的最佳解，也是为什么梯度下降在它上面收
+  敛得快。
+\end{aibox}
+
+\subsection{凹函数}
+\label{sec:ch01-concave}
+
+把一个凸函数上下颠倒，就得到一个凹函数。
+
+\begin{definition}[凹函数]
+  \label{def:concave}
+  若 $-f$ 是凸的，则称函数 $f$ 是\emph{凹}的。等价地，对 $\dom f$ 中所
+  有 $x, y$ 与所有 $\theta \in [0, 1]$，
+  \[
+    f\bigl(\theta x + (1 - \theta) y\bigr) \ge \theta f(x) + (1 - \theta) f(y).
+  \]
+\end{definition}
+
+不等式反了过来：对平均输入的 $f$ 值\emph{至少}是 $f$ 值的平均，每条弦
+都在图象之上或贴着图象（\Cref{fig:ch01-concave}）。凹函数是穹顶而非碗。
+标准例子有 $(0, \infty)$ 上的 $\log x$、$[0, \infty)$ 上的 $\sqrt{x}$ 以
+及 $\R$ 上的 $-x^2$。例如，取 $x = 1$、$y = 9$ 与 $\theta = \tfrac12$，
+得到 $\sqrt{5} \approx 2.24 \ge \tfrac12 (1 + 3) = 2$。仿射函数既凸又凹
+，而且是仅有的既凸又凹的函数。大多数函数，如 $x^3$ 与 $\sin x$，两者皆
+非。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.5\textwidth, height=0.36\textwidth,
+      axis lines=middle, axis on top,
+      xmin=-0.3, xmax=6.3, ymin=-1.6, ymax=2.3,
+      xtick={1,3,5}, ytick={-1,1},
+      xlabel={$x$}, ylabel={$\log x$},
+      x label style={anchor=west}, y label style={anchor=south},
+      tick label style={font=\footnotesize},
+      yticklabel style={fill=white, inner sep=1pt},
+    ]
+      \addplot[very thick, blue!60!black, domain=0.22:6.2, samples=100]
+        {ln(x)};
+      \addplot[thick, orange!85!black] coordinates {(0.5,-0.693) (5,1.609)};
+      \addplot[orange!85!black, mark=*, mark size=1.8pt, only marks]
+        coordinates {(0.5,-0.693) (5,1.609)};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{对数是凹的：其图象上任意两点之间的弦（橙色）位于图象之下。}
+  \label{fig:ch01-concave}
+\end{figure}
+
+凹性是那些我们想使之\emph{变大}的量的自然概念。最大化一个凹函数 $f$ 与
+最小化凸函数 $-f$ 是同一个问题，因此本章关于最小化凸函数的一切都适用。
+机器学习不断用到这一点。逻辑回归的对数似然对权重是凹的，训练就是最大化
+它；实践中，库最小化它的相反数，即交叉熵损失，而它是凸的。
+
+\subsection{为什么凸问题简单：局部极小就是全局极小}
+\label{sec:ch01-local-global}
+
+训练模型意味着最小化一个损失。做这件事的算法——梯度下降及其近亲——是
+\emph{局部}的：每一步只考察函数在当前点附近的形状并向下走。当它们停下
+时，所能保证的只是附近没有更低的点。这是否足够好取决于整个函数的形状，
+而这正是凸性发挥作用的地方。
+
+\begin{definition}[全局与局部极小化点]
+  \label{def:minimizers}
+  设 $f\colon \dom f \to \R$ 且 $x^\star \in \dom f$。
+  \begin{itemize}
+    \item 若对所有 $x \in \dom f$ 有 $f(x^\star) \le f(x)$，则 $x^\star$
+      是\emph{全局极小化点}。
+    \item 若存在半径 $r > 0$，使得对所有满足 $|x - x^\star| \le r$ 的
+      $x \in \dom f$ 有 $f(x^\star) \le f(x)$，则 $x^\star$ 是\emph{局部
+      极小化点}。对 $f\colon \R^n \to \R$，用 $\|\vect{x} - \vect{x}^\star\|$
+      代替 $|x - x^\star|$。
+  \end{itemize}
+\end{definition}
+
+每个全局极小化点都是局部的，但反之不然。\Cref{fig:ch01-local-global}(b)
+中的函数 $f(x) = x^4 - 4x^2 + x$ 有两个谷。左边那个的底部，在
+$x = -1.47$ 附近，是全局极小化点，$f \approx -5.44$。右边那个的底部，在
+$x = 1.35$ 附近，只是局部极小化点，$f \approx -2.62$。一个从 $x = 2$ 沿
+下坡走的算法会落在右边的谷里，且无从知道还有一个更好的谷存在。对凸函数
+这不可能发生。
+
+\begin{theorem}
+  \label{thm:ch01-local-global}
+  若 $f$ 是凸的，则 $f$ 的每个局部极小化点都是全局极小化点。
+\end{theorem}
+
+\begin{proof}
+  设 $x^\star$ 是半径为 $r$ 的局部极小化点，并假设（为了推出矛盾）某个
+  $y$ 满足 $f(y) < f(x^\star)$。从 $x^\star$ 朝 $y$ 走：对
+  $\theta \in (0, 1]$，令 $z = \theta y + (1 - \theta) x^\star$。由凸性，
+  \[
+    f(z) \le \theta f(y) + (1 - \theta) f(x^\star)
+    < \theta f(x^\star) + (1 - \theta) f(x^\star) = f(x^\star).
+  \]
+  因此从 $x^\star$ 到 $y$ 的线段上除 $x^\star$ 本身外的每个点都严格低于
+  $x^\star$。$z$ 到 $x^\star$ 的距离为 $\theta |y - x^\star|$，因此选取足
+  够小的 $\theta$ 可把 $z$ 置于距 $x^\star$ 不超过 $r$ 处。这与 $x^\star$
+  是局部极小化点矛盾。因此这样的 $y$ 不存在。
+\end{proof}
+
+这个证明又是弦图景。若存在更低的点 $y$，从 $x^\star$ 到 $y$ 的弦会向下
+倾斜，而由于图象位于弦上或弦下，图象在紧邻 $x^\star$ 处也会立刻下降。凸
+函数没有孤立的谷：从任何非全局极小化点出发，总有某个方向向下坡。
+
+下面两个事实随即成立。
+\begin{itemize}
+  \item \emph{极小化点构成一个凸集。} 若 $x$ 与 $y$ 都是值为 $m$ 的全局
+    极小化点，则
+    $f\bigl(\theta x + (1 - \theta) y\bigr) \le \theta m + (1 - \theta) m
+    = m$，因此它们之间的每个点也都是极小化点。凸函数可以有一个平坦的底
+    部（\Cref{fig:ch01-local-global}(a)），但不可能有两个分开的底部。
+  \item \emph{严格凸给出唯一性。} 由 \Cref{prop:ch01-unique-min}，严格凸
+    函数至多有一个极小化点，因此平坦底部收缩为单个点。
+\end{itemize}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \pgfplotsset{
+      lg/.style={
+        width=0.42\textwidth, height=0.34\textwidth,
+        axis lines=middle, axis on top,
+        xlabel={$x$}, x label style={anchor=west},
+        title style={yshift=1.5ex},
+        tick label style={font=\footnotesize},
+        yticklabel style={fill=white, inner sep=1pt},
+      },
+    }
+    \begin{axis}[lg, name=cvx, xmin=-2.7, xmax=2.7, ymin=-0.4, ymax=2.5,
+        xtick={-1,1}, ytick={1,2}, title={(a) 凸：一个平坦底部}]
+      \addplot[very thick, blue!60!black, domain=-2.5:2.5, samples=101]
+        {max(0, abs(x) - 1)^2};
+      \addplot[line width=3pt, green!50!black, opacity=0.6]
+        coordinates {(-1,0) (1,0)};
+    \end{axis}
+    \begin{axis}[lg, at={(cvx.east)}, anchor=west, xshift=1.2cm,
+        xmin=-2.4, xmax=2.4, ymin=-8, ymax=7,
+        xtick={-1,1}, ytick={-4,4},
+        title={(b) 非凸：两个谷}]
+      \addplot[very thick, blue!60!black, domain=-2.2:2.2, samples=100]
+        {x^4 - 4*x^2 + x};
+      \fill[green!50!black] (axis cs:-1.473,-5.444) circle (2.5pt);
+      \fill[red!70!black] (axis cs:1.347,-2.619) circle (2.5pt);
+      \node[anchor=north, font=\footnotesize, green!40!black]
+        at (axis cs:-1.473,-5.6) {全局};
+      \node[anchor=north, font=\footnotesize, red!70!black]
+        at (axis cs:1.5,-2.8) {局部};
+      \fill[orange!85!black] (axis cs:2,2) circle (2pt);
+      \draw[->, thick, orange!85!black] (axis cs:1.75,2.8)
+        to[bend right=15] (axis cs:1.3,-1.3);
+    \end{axis}
+  \end{tikzpicture}
+  \caption{(a) 凸函数 $\max(0, |x| - 1)^2$ 有一整段极小化点（绿色）
+    $[-1, 1]$，值都为 $0$。(b) 非凸函数 $x^4 - 4x^2 + x$ 有一个全局极小
+    化点（绿色）与一个更差的局部极小化点（红色）。从 $x = 2$ 沿下坡走
+    （箭头）最终落入局部那一个。}
+  \label{fig:ch01-local-global}
+\end{figure}
+
+一旦我们运行优化器，差别就显现出来。下面的代码把梯度下降——反复沿斜率
+的相反方向迈一小步（斜率即导数，\Cref{chap:ch02}）——分别作用于一个凸函
+数与上面的非凸函数，从三个起点出发：
+
+\begin{lstlisting}
+def gradient_descent(slope, x, lr=0.01, steps=1000):
+    for _ in range(steps):
+        x = x - lr * slope(x)     # 沿下坡走一步
+    return x
+
+convex_slope    = lambda x: 2 * (x - 1)            # f(x) = (x - 1)^2
+nonconvex_slope = lambda x: 4 * x**3 - 8 * x + 1   # f(x) = x^4 - 4x^2 + x
+
+for x0 in [-2.0, 0.5, 2.0]:
+    print(x0, gradient_descent(convex_slope, x0),
+              gradient_descent(nonconvex_slope, x0))
+# -2.0  1.0  -1.473   (全局极小)
+#  0.5  1.0   1.347   (困在局部极小)
+#  2.0  1.0   1.347   (困在局部极小)
+\end{lstlisting}
+
+在凸函数上，每个起点都到达同一个答案。在非凸函数上，答案取决于从何处开
+始，且三次运行中有两次落入更差的谷。
+
+\begin{aibox}
+  这条定理正是经典模型可靠的缘由。线性回归、逻辑回归与 SVM 都有凸损失，
+  因此任何达到局部极小的求解器都已找到可能的最佳模型，与初始化无关。深
+  度网络的损失不是凸的：两次用不同随机种子的训练运行会停在不同参数处，
+  且没有任何东西保证其中任一是全局最优的。值得注意的是，大型网络仍倾向
+  于到达几乎与最佳一样好的局部极小，这一现象至今仍是活跃的研究课题。
+\end{aibox}
+
+\section{总结}
+\label{sec:ch01-summary}
+
+\begin{itemize}
+  \item 若对输入加权平均的 $f$ 值至多是输出的同一加权平均，即
+    $f\bigl(\theta x + (1 - \theta) y\bigr) \le \theta f(x) + (1 - \theta) f(y)$，
+    则函数是\emph{凸}的。几何上，每条弦都在图象之上或贴着图象。
+  \item 仿射函数、$x^2$、$|x|$ 与 $e^x$ 是凸的；$x^3$ 不是。不等式的一个
+    反例就足以证明一个函数不凸。
+  \item \emph{严格}凸排除了直线段，并给出至多一个极小化点。\emph{强}凸
+    保证弦与图象之间有一个随距离增长的间隙；加一个 $L_2$ 惩罚即可产生它
+    。
+  \item 若 $-f$ 是凸的，则函数是\emph{凹}的。最大化凹函数等同于最小化凸
+    函数。
+  \item 对凸函数，每个局部极小化点都是全局的。这就是为什么凸模型从任何
+    起点都能可靠训练，而损失非凸的深度网络则没有这一保证。
+\end{itemize}
+
+Boyd 与 Vandenberghe~\cite{boyd2004convex} 是进一步研究凸函数与凸优化的
+标准参考书。
