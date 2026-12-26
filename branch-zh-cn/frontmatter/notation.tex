@@ -1,0 +1,247 @@
+\chapter{数学符号}
+\raggedbottom
+
+本页按主题分组列出本书所用的符号，并说明每个符号如何朗读、用平实的话
+是什么意思。你无需提前记住它。只要某个公式用到了你不认识的符号，就
+回到这里查阅；符号被引入的那一章会给出恰当的讲解。
+
+全书遵循若干约定。
+\begin{itemize}
+  \item 普通数字用小写斜体字母表示：$x$、$a$、$b$。
+  \item 向量用小写\emph{粗体}字母表示：$\vect{x}$、$\vect{w}$、
+    $\vect{\mu}$。
+  \item 矩阵用大写字母表示：$A$、$X$、$\Sigma$。
+  \item 随机变量用大写字母表示，其取值用对应的小写字母表示：$X$ 与
+    $x$。
+  \item 模型学习到的、或描述某个分布的参数通常用希腊字母表示：
+    $\theta$、$\mu$、$\sigma$、$\lambda$。
+  \item 一个尖角帽标记由数据估计或预测出的量：$\hat\theta$、
+    $\hat{y}$。
+\end{itemize}
+
+\newcommand{\symtable}[1]{%
+  \par\smallskip
+  \begin{center}\small
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.17\textwidth}
+      >{\raggedright\arraybackslash}p{0.25\textwidth}
+      >{\raggedright\arraybackslash}p{0.52\textwidth}@{}}
+    \toprule
+    符号 & 读作 & 含义 \\
+    \midrule
+    #1
+    \bottomrule
+  \end{tabular}
+  \end{center}}
+
+\section*{数、集合与比较}
+
+\symtable{
+  $\R$ & “实数集” & 所有的普通数，正的、负的与零，包括分数与小数。 \\
+  $\R^n$ & “R n” & 由 $n$ 个实数组成的所有列表（向量）。 \\
+  $x \in S$ & “$x$ 属于 $S$” & $x$ 是集合 $S$ 的元素之一。 \\
+  $S \subset T$ & “$S$ 是 $T$ 的子集” & $S$ 的每个元素也都在 $T$
+    中。 \\
+  $\{1, 2, 3\}$ & “集合 1, 2, 3” & 一个集合，由其元素列出。 \\
+  $[a, b]$, $(a, b)$ & “闭区间 / 开区间” & 从 $a$ 到 $b$ 的所有数；
+    方括号包含端点，圆括号不含。 \\
+  $\infty$ & “无穷大” & 比任何数都大；$(0, \infty)$ 表示所有正数。 \\
+  $|x|$ & “$x$ 的绝对值” & $x$ 去掉符号后的大小：$|{-3}| = 3$。 \\
+  $=$, $\ne$, $\approx$ & “等于、不等于、约等于” & 完全相同、不同、
+    就当前目的而言足够接近。 \\
+  $<$, $\le$, $>$, $\ge$ & “小于、至多、\dots” & 比较；下方带横线
+    表示允许相等。 \\
+  $\propto$ & “正比于” & 相差一个我们不关心的常数因子。 \\
+  $\Rightarrow$, $\Leftrightarrow$ & “蕴含、当且仅当” & 左边推出右边
+    ；两边说的是同一件事。 \\
+  $n!$ & “$n$ 的阶乘” & $1 \times 2 \times \dots \times n$；例如
+    $4! = 24$。 \\
+  $\binom{n}{k}$ & “$n$ 选 $k$” & 从 $n$ 个物品中选出 $k$ 个的方法数。 \\
+  $\Delta_n$ & “单纯形” & 所有由 $n$ 个非负数组成、且相加等于 $1$ 的
+    向量：即合法的概率向量。 \\
+}
+
+\section*{函数}
+
+\symtable{
+  $f(x)$ & “$f$ 作用于 $x$” & 函数 $f$ 对输入 $x$ 的输出。 \\
+  $f\colon A \to B$ & “$f$ 从 $A$ 到 $B$” & $f$ 从集合 $A$ 取输入，
+    在集合 $B$ 中返回输出。 \\
+  $x \mapsto x^2$ & “$x$ 映射到 $x$ 的平方” & 通过展示函数对输入所做
+    之事来写出的函数。 \\
+  $\dom f$ & “$f$ 的定义域” & $f$ 有定义的输入。 \\
+  $e^x$, $\exp(x)$ & “$e$ 的 $x$ 次方” & 指数函数，其中 $e \approx
+    2.718$。 \\
+  $\log x$ & “$\log x$” & 自然对数，$e^x$ 的反函数：$\log e^x = x$。 \\
+  $\max$, $\min$ & “最大、最小” & 最大或最小的值。 \\
+  $\operatorname*{arg\,max}$, $\operatorname*{arg\,min}$ & “arg max,
+    arg min” & 达到最大或最小值的那个\emph{输入}，而非值本身。 \\
+  $x^\star$ & “$x$ 星号” & 最优输入，通常是最小化点。 \\
+  $\sigma(z)$ & “$z$ 的 sigmoid” & $1/(1 + e^{-z})$：把任何数压缩到
+    $(0, 1)$ 内。 \\
+  $\operatorname{ReLU}(z)$ & “ReLU” & $\max(0, z)$：保留正数，把负数
+    变成 $0$。 \\
+  $\operatorname{softmax}(\vect{z})$ & “softmax” & 把分数向量变成概率
+    向量。 \\
+  $\operatorname{sign}(x)$ & “$x$ 的符号” & $x > 0$ 时为 $1$，$x < 0$
+    时为 $-1$，$x = 0$ 时为 $0$。 \\
+}
+
+\section*{求和、求积与微积分}
+
+\symtable{
+  $\sum_{i=1}^{n} a_i$ & “从 $i = 1$ 到 $n$ 求和” & $a_1 + a_2 + \dots +
+    a_n$。 \\
+  $\prod_{i=1}^{n} a_i$ & “从 $i = 1$ 到 $n$ 求积” & $a_1 \times a_2
+    \times \dots \times a_n$。 \\
+  $\lim_{h \to 0}$ & “$h$ 趋于 $0$ 时的极限” & 当 $h$ 越来越接近 $0$
+    时某个量所趋近的值。 \\
+  $f'(x)$ & “$f$ 在 $x$ 处的导数” & 导数：$f$ 在 $x$ 处的斜率，即
+    $f$ 变化的快慢。 \\
+  $f''(x)$ & “$f$ 的二阶导数” & 二阶导数：斜率变化的快慢，衡量曲率。 \\
+  $\dfrac{\partial f}{\partial x_i}$ & “$f$ 对 $x_i$ 的偏导” & 固定其他
+    输入，$f$ 沿某一个输入 $x_i$ 的斜率。 \\
+  $\nabla f$ & “$f$ 的梯度” & 所有偏导数组成的向量；指向增长最陡的
+    方向。 \\
+  $\int_a^b f(x)\,dx$ & “从 $a$ 到 $b$ 的积分” & $f$ 的图象在 $a$ 与
+    $b$ 之间的面积。 \\
+  $\eta$ & “eta” & 学习率，即梯度下降的步长。 \\
+  $x_k$ & “$x$ 下标 $k$” & 在算法中，$k$ 步之后的值。 \\
+  $w \leftarrow w - \eta g$ & “$w$ 变为 \dots” & 更新：用右边的值替换
+    $w$。 \\
+}
+
+\section*{向量与矩阵}
+
+\symtable{
+  $\vect{x}$ & “向量 $x$” & 一个数的列表，$(x_1, \dots, x_n)$，当作列
+    向量。 \\
+  $x_i$ & “$x$ 下标 $i$” & 向量 $\vect{x}$ 的第 $i$ 个分量。 \\
+  $\vect{x}_i$ & “$x$ 下标 $i$”（粗体） & 一个列表中的第 $i$ 个向量，
+    例如第 $i$ 个数据点。 \\
+  $A$, $a_{ij}$ & “$A$；$a$ 下标 $i j$” & 一个矩阵，一个数的网格；第
+    $i$ 行第 $j$ 列的元素。 \\
+  $A^\top$, $\vect{x}^\top$ & “$A$ 的转置” & 行列互换；$\vect{x}^\top$
+    是写成行的 $\vect{x}$。 \\
+  $\vect{x}^\top\vect{y}$, $\vect{x} \cdot \vect{y}$, $\langle \vect{x},
+    \vect{y} \rangle$ & “$x$ 点乘 $y$” & 点积：对应分量相乘再相加。衡量
+    两个向量有多对齐。 \\
+  $\|\vect{x}\|$ & “$x$ 的范数” & $\vect{x}$ 的长度，
+    $\sqrt{x_1^2 + \dots + x_n^2}$。 \\
+  $I$ & “单位矩阵” & 使每个向量不变的矩阵：对角线上为 $1$，其余为
+    $0$。 \\
+  $A^{-1}$ & “$A$ 的逆” & 撤销 $A$ 的矩阵：$A^{-1}A = I$。 \\
+  $\det A$ & “$A$ 的行列式” & $A$ 缩放面积或体积的倍数；$0$ 表示 $A$
+    把空间压扁。 \\
+  $\operatorname{tr} A$ & “$A$ 的迹” & 对角线元素之和。 \\
+  $\operatorname{diag}(\dots)$ & “diag” & 对角线为给定数字、其余为 $0$
+    的矩阵。 \\
+  $A \odot B$ & “$A$ 与 $B$ 的 Hadamard 积” & 对应元素逐一相乘。 \\
+  $\operatorname{proj}$ & “投影” & 一个向量在一条直线或平面上的影子。 \\
+  $\lambda$, $\vect{v}$ & “lambda；$v$” & 特征值与特征向量：
+    $A\vect{v} = \lambda\vect{v}$，即 $A$ 只拉伸 $\vect{v}$。 \\
+  $Q\Lambda Q^\top$ & “$Q$ Lambda $Q$ 转置” & 对称矩阵的特征分解：旋转
+    、拉伸、再旋转回来。 \\
+  $U\Sigma V^\top$, $\sigma_i$ & “$U$ Sigma $V$ 转置” & 奇异值分解；
+    $\sigma_i$ 是奇异值，即拉伸因子。 \\
+  $X$, $\tilde{X}$ & “$X$；$X$ 波浪线” & 数据矩阵，每行一个数据点；
+    减去均值后的同一份数据。 \\
+}
+
+\section*{概率}
+
+\symtable{
+  $\Omega$, $\omega$ & “omega” & 样本空间，所有可能的结果；单个结果。 \\
+  $P(A)$ & “$A$ 的概率” & 事件 $A$ 的可能性，从 $0$（绝不）到 $1$
+    （必定）。 \\
+  $A \cap B$ & “$A$ 且 $B$” & $A$ 与 $B$ 同时发生的事件。 \\
+  $A^c$ & “非 $A$” & $A$ 不发生的事件。 \\
+  $P(A \mid B)$ & “在 $B$ 给定的条件下 $A$ 的概率” & 得知 $B$ 已发生后
+    $A$ 的可能性。 \\
+  $X$, $x$ & “大 $X$，小 $x$” & 一个随机变量，及其可取的某个具体值。 \\
+  $p(x)$ & “$p$ 作用于 $x$” & 值 $x$ 的概率（离散），或 $x$ 处的密度
+    （连续）。 \\
+  $p(x; \theta)$ & “带参数 $\theta$ 的 $p$ 作用于 $x$” & 依赖参数
+    $\theta$ 的分布。 \\
+  $p(x \mid y)$ & “给定 $y$ 时 $x$ 的 $p$” & 已知 $y$ 后 $x$ 的分布。 \\
+  $F_X(x)$ & “$X$ 的 CDF” & $P(X \le x)$：值至多为 $x$ 的概率。 \\
+  $X \sim \dots$ & “$X$ 服从” & 指明 $X$ 所服从的分布。 \\
+  $\E[X]$ & “$X$ 的期望” & 均值：按概率加权的平均值。 \\
+  $\operatorname{Var}(X)$ & “$X$ 的方差” & 到均值的平方距离的平均值：
+    $X$ 有多分散。 \\
+  $\mu$, $\sigma$, $\sigma^2$ & “mu, sigma, sigma 平方” & 均值、标准差
+    、方差。 \\
+  $\mathcal{N}(\mu, \sigma^2)$ & “均值为 $\mu$ 的正态 \dots” & 高斯（钟
+    形曲线）分布。 \\
+  $\mathcal{N}(\vect{\mu}, \Sigma)$ & “多元正态” & 向量上的高斯分布，
+    均值向量为 $\vect{\mu}$、协方差矩阵为 $\Sigma$。 \\
+  $\Sigma$ & “Sigma” & 协方差矩阵：对角线为方差，非对角处为各坐标如何
+    一起变动。 \\
+  $\text{Beta}(a, b)$ & “Beta” & 在 $0$ 与 $1$ 之间的数的分布，用作概
+    率的先验。 \\
+  i.i.d. & “独立同分布” & 从同一分布中分别抽取的数据点。 \\
+  $H(X)$, $H(\vect{p})$ & “$X$ 的熵” & 离散随机变量的平均意外度
+    $-\log p(x)$：它有多不确定。 \\
+  $h(X)$ & “微分熵” & 连续随机变量的熵，由其密度计算。 \\
+  $\E_{X \sim p}[\,\cdot\,]$ & “$X$ 从 $p$ 中抽取的期望” & 一种平均，
+    其中 $X$ 服从分布 $p$。 \\
+  $H(p, q)$ & “$q$ 相对于 $p$ 的交叉熵” & 当 $x$ 从 $p$ 中抽取时的平均
+    意外度 $-\log q(x)$：用 $q$ 为 $p$ 建模的代价。 \\
+  $D_{\mathrm{KL}}(p \,\|\, q)$ & “$q$ 到 $p$ 的 KL 散度” &
+    $H(p, q) - H(p)$：模型 $q$ 比真实 $p$ 差多少。仅当 $q = p$ 时为零
+    ；不对称。 \\
+  $I(X; Y)$ & “互信息” & 知道 $Y$ 能在多大程度上告知 $X$，反之亦然。 \\
+}
+
+\section*{统计与学习}
+
+\symtable{
+  $\mathcal{D}$ & “数据” & 观测到的数据集。 \\
+  $N$ & “N” & 数据点的数量。 \\
+  $\theta$ & “theta” & 我们想要学习的未知参数。 \\
+  $\hat\theta$ & “theta 帽” & 由数据算出的 $\theta$ 的估计。 \\
+  $\bar{x}$ & “$x$ 杠” & 样本均值，即数据的平均值。 \\
+  $L(\theta)$ & “似然” & 若参数为 $\theta$，观测到的数据有多可能。 \\
+  $\ell(\theta)$ & “对数似然” & $\log L(\theta)$：同样的信息，以和式
+    而非乘积的形式。 \\
+  $\hat\theta_{\text{MLE}}$, $\hat\theta_{\text{MAP}}$ & “theta MLE,
+    theta MAP” & 最大似然与最大后验估计。 \\
+  $p(\theta)$, $p(\theta \mid \mathcal{D})$ & “先验、后验” & 看到数据
+    之前与之后我们对 $\theta$ 的信念。 \\
+  $\vect{w}$, $b$ & “权重、偏置” & 诸如 $\vect{w}^\top\vect{x} + b$
+    这类模型学习到的参数。 \\
+  $y$, $\hat{y}$ & “$y$，$y$ 帽” & 真实标签或目标；模型的预测。 \\
+  $\varepsilon$ & “epsilon” & 随机噪声，即模型无法预测的 $y$ 的那一部
+    分。 \\
+  $\lambda$ & “lambda” & 正则化惩罚的强度。 \\
+}
+
+\section*{希腊字母}
+
+希腊字母只是名字，就像代码中的变量名一样。以下是本书使用的那些，以及
+它们的常见用途。
+
+\symtable{
+  $\alpha$ & alpha & 一个角，例如两个向量之间的夹角。 \\
+  $\Delta$ & delta（大写） & 一个小的变化，如 $\Delta x$ 中的那样；
+    $\Delta_n$ 是单纯形。 \\
+  $\varepsilon$ & epsilon & 随机噪声。 \\
+  $\eta$ & eta & 学习率。 \\
+  $\theta$ & theta & 一个参数；正面朝上的概率。 \\
+  $\lambda$, $\Lambda$ & lambda & 特征值；指数分布的速率；正则化强度。
+    $\Lambda$ 是由特征值构成的对角矩阵。 \\
+  $\mu$ & mu & 均值。 \\
+  $\pi$ & pi & 常数 $3.14159\ldots$ \\
+  $\sigma$, $\Sigma$ & sigma & 标准差；sigmoid 函数；一个奇异值。
+    $\Sigma$ 是协方差矩阵、SVD 的中间因子，或大写书写为 $\sum$ 时表示
+    求和。 \\
+  $\tau$ & tau & 一个标准差，通常是某个先验的。 \\
+  $\omega$, $\Omega$ & omega & 一个结果；样本空间。 \\
+}
+
+\begin{note}
+  有些符号身兼多职，正如代码中在不同函数里复用短变量名一样。最常见的
+  是 $\sigma$（标准差、sigmoid、奇异值）、$\Sigma$（协方差、SVD 因子、
+  求和）与 $\lambda$（特征值、速率、正则化强度）。上下文总会说明所指
+  的是哪一个。
+\end{note}
+\flushbottom

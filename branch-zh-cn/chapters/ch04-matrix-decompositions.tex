@@ -1,0 +1,1295 @@
+\chapter{矩阵分解：特征值、SVD 与 PCA}
+\label{chap:ch04}
+
+% 本章目标：把矩阵拆成简单块（方向与拉伸因子），并用它们理解矩阵做什么，
+% 从梯度下降到 PCA。
+
+一般矩阵以一种难以从元素读出的方式混合其输入。\Cref{ex:ch03-matvec} 的矩
+阵同时拉伸、旋转并斜切单位正方形（\Cref{fig:ch03-transforms}）。本章寻找
+矩阵以简单方式作用的特殊方向，并用它们把矩阵拆开。这些块解释了梯度下降
+为何在狭窄的谷中减速、深度网络的信号能增长多远，以及如何把数据集压缩到
+它最重要的方向上。
+
+\section{特征值与特征向量}
+\label{sec:ch04-eigen}
+
+\subsection{矩阵不转动的方向}
+\label{sec:ch04-eigen-def}
+
+把对称矩阵
+\[
+  A = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}
+\]
+作用于几个向量。基向量 $\vect{e}_1 = (1, 0)$ 变到 $(2, 1)$，指向不同方向。
+$\vect{e}_2 = (0, 1)$ 也是如此，变到 $(1, 2)$。但有两个方向很特殊：
+\[
+  A \begin{bmatrix} 1 \\ 1 \end{bmatrix}
+  = \begin{bmatrix} 3 \\ 3 \end{bmatrix}
+  = 3 \begin{bmatrix} 1 \\ 1 \end{bmatrix},
+  \qquad
+  A \begin{bmatrix} -1 \\ 1 \end{bmatrix}
+  = \begin{bmatrix} -1 \\ 1 \end{bmatrix}
+  = 1 \begin{bmatrix} -1 \\ 1 \end{bmatrix}.
+\]
+沿对角线 $(1, 1)$，矩阵只拉伸 $3$ 倍。沿另一条对角线 $(-1, 1)$，它什么都
+不做。在这两个方向上，乘以矩阵退化为乘以一个数。
+
+\begin{definition}[特征值与特征向量]
+  \label{def:eigen}
+  设 $A$ 是 $n \times n$ 矩阵。若非零向量 $\vect{v}$ 满足
+  \[
+    A\vect{v} = \lambda \vect{v} ,
+  \]
+  则称 $\vect{v}$ 是 $A$ 的\emph{特征向量}，$\lambda$ 是相应的\emph{特征值}
+  。
+\end{definition}
+
+前缀 \emph{eigen} 是德语“自己的”之意：特征向量是属于该矩阵的方向。关于定
+义的几点说明：
+\begin{itemize}
+  \item 只有方阵有特征向量，因为 $A\vect{v}$ 必须与 $\vect{v}$ 生活在同一空
+    间中才能比较。
+  \item 排除向量 $\vect{0}$，因为 $A\vect{0} = \lambda\vect{0}$ 对每个
+    $\lambda$ 都成立且不说明任何问题。但特征值可以为 $0$。
+  \item 特征向量其实是方向。若 $\vect{v}$ 是特征向量，则对任何 $c \ne 0$，
+    $c\vect{v}$ 也是，且特征值相同，因为 $A(c\vect{v}) = cA\vect{v} =
+    \lambda (c\vect{v})$。我们通常报告单位特征向量，这里是
+    $\tfrac{1}{\sqrt2}(1, 1)$ 与 $\tfrac{1}{\sqrt2}(-1, 1)$，其符号任意。
+\end{itemize}
+
+\subsection{几何解释}
+\label{sec:ch04-eigen-geometry}
+
+\Cref{fig:ch04-eigen} 展示了 $A$ 对单位圆的作用。圆上每个向量都被送到椭圆
+上的某处。大多数向量既被拉伸又被转动，如 $\vect{e}_1$ 那样。特征向量是两
+个不被转动的方向，它们正是椭圆的轴：长轴（半长 $3$）沿 $(1, 1)$，短轴（
+半长 $1$）沿 $(-1, 1)$。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=1.3, >=stealth]
+    \draw[gray!25] (-2.6,-2.6) grid (2.6,2.6);
+    \draw[gray!60] (-2.6,0) -- (2.6,0);
+    \draw[gray!60] (0,-2.6) -- (0,2.6);
+    % image of the unit circle
+    \fill[blue!10, rotate=45] (0,0) ellipse [x radius=3, y radius=1];
+    \draw[blue!50!black, rotate=45] (0,0) ellipse [x radius=3, y radius=1];
+    \draw[dashed, gray!70!black] (0,0) circle (1);
+    % eigen directions
+    \draw[green!45!black, dotted, thick] (-2.5,-2.5) -- (2.5,2.5);
+    \draw[green!45!black, dotted, thick] (1.6,-1.6) -- (-1.6,1.6);
+    % a vector that turns
+    \draw[->, thick, gray!70!black] (0,0) -- (1,0)
+      node[below right, font=\small, fill=white, inner sep=1pt]
+      {$\vect{e}_1$};
+    \draw[->, very thick, orange!85!black] (0,0) -- (2,1)
+      node[right, font=\small] {$A\vect{e}_1 = (2, 1)$};
+    % eigenvectors
+    \draw[->, very thick, green!45!black] (0,0) -- (2.121,2.121)
+      node[right=3pt, font=\small, fill=white, inner sep=1pt]
+      {$A\vect{v}_1 = 3\vect{v}_1$};
+    \draw[->, thick, gray!70!black] (0,0) -- (0.707,0.707);
+    \node[gray!30!black, font=\small] at (0.3,0.78) {$\vect{v}_1$};
+    \draw[->, very thick, green!45!black] (0,0) -- (-0.707,0.707)
+      node[left=4pt, font=\small, fill=white, inner sep=1pt]
+      {$A\vect{v}_2 = \vect{v}_2$};
+  \end{tikzpicture}
+  \caption{矩阵 $A = \bigl[\begin{smallmatrix} 2 & 1 \\ 1 & 2
+    \end{smallmatrix}\bigr]$ 把单位圆（虚线）映射到椭圆（蓝色）。诸如
+    $\vect{e}_1$ 这样的典型向量既被转动又被拉伸。特征向量 $\vect{v}_1 =
+    \tfrac{1}{\sqrt2}(1, 1)$ 与 $\vect{v}_2 = \tfrac{1}{\sqrt2}(-1, 1)$（绿
+    色）保持方向，被其特征值 $3$ 与 $1$ 缩放；它们指向椭圆的轴。}
+  \label{fig:ch04-eigen}
+\end{figure}
+
+特征值说明沿其特征向量发生的事：
+\begin{itemize}
+  \item $\lambda > 1$：该方向的向量被拉伸；
+  \item $0 < \lambda < 1$：它们收缩；
+  \item $\lambda < 0$：它们翻转指向反方向，并按 $|\lambda|$ 拉伸或收缩；
+  \item $\lambda = 0$：它们被压到 $\vect{0}$。有零特征值的矩阵丢失信息，因
+    为 $A\vect{v} = \vect{0} = A\vect{0}$ 意味着两个不同输入给出相同输出。
+\end{itemize}
+
+\paragraph{熟悉变换的特征向量。}
+\Cref{sec:ch03-plane-examples} 的变换展示了可能性范围，总结于
+\Cref{tab:ch04-eigen-examples}。对缩放 $\operatorname{diag}(2, 0.5)$，轴本
+身就是特征向量，特征值为 $2$ 与 $0.5$：对角矩阵在其对角线上列出特征值。
+反射 $\operatorname{diag}(-1, 1)$ 翻转 $\vect{e}_1$（$\lambda = -1$）并保持
+$\vect{e}_2$ 不动（$\lambda = 1$）。投影到水平轴保持 $\vect{e}_1$
+（$\lambda = 1$）并压扁 $\vect{e}_2$（$\lambda = 0$），这正是它丢失的信息。
+
+其中两个例子打破了模式。剪切 $\bigl[\begin{smallmatrix} 1 & 1 \\ 0 & 1
+\end{smallmatrix}\bigr]$ 掀动除沿 $\vect{e}_1$ 之外的每个向量，因此它只有
+一个特征向量方向，$\lambda = 1$；没有足够多的特征向量描述整个平面。旋转除
+$0^\circ$ 或 $180^\circ$ 之外的任何角都转动\emph{每个}向量，因此它根本没有
+特征向量。这两个问题对对称矩阵都不会发生，正如 \Cref{sec:ch04-symmetric}
+所述。
+
+\begin{table}[ht]
+  \centering
+  \caption{一些 $2 \times 2$ 矩阵的特征值与特征向量。}
+  \label{tab:ch04-eigen-examples}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    变换 & 矩阵 & 特征值 & 特征向量 \\
+    \midrule
+    缩放 & $\operatorname{diag}(2, 0.5)$ & $2$, $0.5$
+      & $\vect{e}_1$, $\vect{e}_2$ \\
+    反射 & $\operatorname{diag}(-1, 1)$ & $-1$, $1$
+      & $\vect{e}_1$, $\vect{e}_2$ \\
+    投影 & $\operatorname{diag}(1, 0)$ & $1$, $0$
+      & $\vect{e}_1$, $\vect{e}_2$ \\
+    剪切 & $\bigl[\begin{smallmatrix} 1 & 1 \\ 0 & 1
+      \end{smallmatrix}\bigr]$ & $1$（二重） & 仅 $\vect{e}_1$ \\
+    旋转 $90^\circ$ & $\bigl[\begin{smallmatrix} 0 & -1 \\ 1 & 0
+      \end{smallmatrix}\bigr]$ & 无 & 无 \\
+    对称例子 & $\bigl[\begin{smallmatrix} 2 & 1 \\ 1 & 2
+      \end{smallmatrix}\bigr]$ & $3$, $1$ & $(1, 1)$, $(-1, 1)$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{重复相乘。}
+特征向量让重复相乘变得容易。若 $A\vect{v} = \lambda\vect{v}$，则
+$A^2\vect{v} = A(\lambda\vect{v}) = \lambda^2\vect{v}$，一般地
+\[
+  A^k \vect{v} = \lambda^k \vect{v} .
+\]
+对任何其他向量，把它写成特征向量的组合并对每块应用上式。对上面的矩阵
+$A$，$\vect{e}_1 = \tfrac12 (1, 1) + \tfrac12 (1, -1)$，因此
+\[
+  A^k \vect{e}_1
+  = \tfrac12\, 3^k \begin{bmatrix} 1 \\ 1 \end{bmatrix}
+  + \tfrac12\, 1^k \begin{bmatrix} 1 \\ -1 \end{bmatrix}
+  = \frac12 \begin{bmatrix} 3^k + 1 \\ 3^k - 1 \end{bmatrix}.
+\]
+迭代值 $(1, 0), (2, 1), (5, 4), (14, 13), (41, 40), \dots$ 摆向方向 $(1, 1)$
+，因为沿 $|\lambda|$ 最大的特征向量的分量增长最快并很快占主导。这就是
+\emph{幂迭代}（power iteration）背后的思想：把任意起始向量反复乘 $A$，边乘
+边归一化，它就会与\emph{主}特征向量对齐。更一般地，$A^k\vect{x}$ 在许多步
+后的大小由特征值决定：$|\lambda| > 1$ 的分量爆炸，$|\lambda| < 1$ 的分量消
+亡。
+
+\begin{aibox}
+  循环神经网络在每个时间步施加同样的权重矩阵 $W$，因此穿过 $k$ 步传回的
+  信号与梯度要乘以类似 $W^k$ 的东西。若最大的 $|\lambda|$ 高于 $1$，它们爆
+  炸；若低于 $1$，它们消失，网络无法学习长程依赖。这个\emph{梯度爆炸与消
+  失}问题催生了 LSTM~\cite{hochreiter1997lstm}、细致的初始化方案与梯度裁剪
+  。谷歌最初的 PageRank 算法~\cite{brin1998pagerank} 按网页链接矩阵的主特征
+  向量对网页排名，用幂迭代计算。
+\end{aibox}
+
+\paragraph{特征值与梯度下降。}
+在 \Cref{sec:ch02-gd-multi} 中，对 $x_1^2 + 3x_2^2$ 的梯度下降需要低于
+$1/3$ 的步长，因为每个坐标每一步都乘以自己的因子，$1 - 2\eta$ 或 $1 -
+6\eta$。特征值解释了当谷不与轴对齐时发生的事。取 $f(\vect{x}) = \vect{x}^\top
+A \vect{x} = 2x_1^2 + 2x_1 x_2 + 2x_2^2$，其梯度为 $\nabla f(\vect{x}) =
+2A\vect{x}$。梯度下降的一步是
+\[
+  \vect{x} \leftarrow \vect{x} - 2\eta A\vect{x} = (I - 2\eta A)\,\vect{x} ,
+\]
+即乘以矩阵 $I - 2\eta A$。它的特征向量是 $A$ 的，特征值为 $1 - 2\eta\lambda$，
+即沿 $(1, 1)$ 为 $1 - 6\eta$、沿 $(-1, 1)$ 为 $1 - 2\eta$。这与之前相同的
+一对因子，现在沿特征向量而非坐标轴作用。$f$ 的等高线是轴为特征向量的椭圆
+，陡方向有大特征值，步长仍须满足 $\eta < 1/3$。一般地，二阶导数矩阵的最大
+特征值设定最大稳定学习率，最大与最小特征值之比度量梯度下降沿平坦方向爬得
+有多慢。
+
+\subsection{求特征值}
+\label{sec:ch04-eigen-compute}
+
+把 $A\vect{v} = \lambda\vect{v}$ 改写为
+\[
+  (A - \lambda I)\,\vect{v} = \vect{0} .
+\]
+我们在找一个被矩阵 $A - \lambda I$ 送到 $\vect{0}$ 的非零 $\vect{v}$。正如
+投影所示，这恰好发生在 $A - \lambda I$ 把空间压扁到更低维并丢失信息时，而
+由 \Cref{prop:ch03-invertible}，这恰是它的行列式为零时。回顾
+\Cref{sec:ch03-det}，行列式是矩阵缩放面积的倍数，对 $2 \times 2$ 矩阵为
+$ad - bc$。例如，$\det A = 4 - 1 = 3$，而 \Cref{fig:ch04-eigen} 中的椭圆面
+积为 $3\pi$，是单位圆的三倍。因此特征值是\emph{特征方程}
+\[
+  \det(A - \lambda I) = 0
+\]
+的解。
+
+\begin{example}
+  \label{ex:ch04-eigen-2x2}
+  对 $A = \bigl[\begin{smallmatrix} 2 & 1 \\ 1 & 2 \end{smallmatrix}\bigr]$，
+  \[
+    \det(A - \lambda I)
+    = \det \begin{bmatrix} 2 - \lambda & 1 \\ 1 & 2 - \lambda \end{bmatrix}
+    = (2 - \lambda)^2 - 1
+    = \lambda^2 - 4\lambda + 3
+    = (\lambda - 3)(\lambda - 1),
+  \]
+  因此特征值为 $\lambda = 3$ 与 $\lambda = 1$。要求 $\lambda = 3$ 的特征向量
+  ，解 $(A - 3I)\vect{v} = \vect{0}$：
+  \[
+    \begin{bmatrix} -1 & 1 \\ 1 & -1 \end{bmatrix}
+    \begin{bmatrix} v_1 \\ v_2 \end{bmatrix} = \vect{0}
+    \quad\Longrightarrow\quad v_1 = v_2 ,
+  \]
+  得到方向 $(1, 1)$。对 $\lambda = 1$ 同样步骤给出 $v_1 = -v_2$，方向
+  $(-1, 1)$。
+\end{example}
+
+对任何 $2 \times 2$ 矩阵，特征方程是 $\lambda^2 - (a + d)\lambda + (ad - bc)
+= 0$。系数 $a + d$ 是\emph{迹}，即对角线元素之和，因此
+\[
+  \lambda_1 + \lambda_2 = \operatorname{tr} A, \qquad
+  \lambda_1 \lambda_2 = \det A .
+\]
+两个事实对 $n \times n$ 矩阵也成立：特征值之和为迹、之积为行列式。它们可
+作快速核对：对我们的 $A$，$3 + 1 = 4 = 2 + 2$ 且 $3 \cdot 1 = 3 = \det A$。
+
+对 $n \times n$ 矩阵，$\det(A - \lambda I)$ 是 $n$ 次多项式，因此至多有
+$n$ 个特征值。对 $n = 2$ 徒手解这个多项式尚可，对机器学习中的矩阵则无望。
+数值库改用迭代算法，如 QR 算法，它根本不形成那个多项式。实践中你用库调用
+算特征值，如 \Cref{sec:ch04-eigen-code} 所示。
+
+\subsection{对称矩阵}
+\label{sec:ch04-symmetric}
+
+剪切与旋转表明一般矩阵可能特征向量太少，甚至没有。机器学习中最常遇到的
+矩阵避开了这两个问题，因为它们\emph{对称}：$A^\top = A$。数据的协方差矩阵
+、\Cref{sec:ch03-matmul-ai} 的格拉姆矩阵 $EE^\top$ 与二阶导数矩阵都是对称
+的。
+
+\begin{theorem}[谱定理]
+  \label{thm:spectral}
+  对称 $n \times n$ 矩阵有 $n$ 个特征值（计重数），以及一组两两正交的 $n$
+  个单位特征向量。
+\end{theorem}
+
+我们不证明整个定理，但正交性很容易看出。假设 $A\vect{v} = \lambda\vect{v}$
+与 $A\vect{w} = \mu\vect{w}$ 且 $\lambda \ne \mu$。利用 $A^\top = A$，
+\[
+  \lambda\, \vect{v}^\top \vect{w}
+  = (A\vect{v})^\top \vect{w}
+  = \vect{v}^\top A^\top \vect{w}
+  = \vect{v}^\top A \vect{w}
+  = \mu\, \vect{v}^\top \vect{w} ,
+\]
+因此 $(\lambda - \mu)\, \vect{v}^\top \vect{w} = 0$，这迫使
+$\vect{v}^\top \vect{w} = 0$。特征值不同的对称矩阵的特征向量互相垂直，正如
+\Cref{fig:ch04-eigen} 中 $(1, 1)$ 与 $(-1, 1)$ 那样。
+
+几何上，该定理说每个对称矩阵都像本节例子那样作用：有 $n$ 个垂直方向，矩
+阵沿每个方向按其特征值拉伸或翻转空间。单位球变成轴为特征向量的椭球。下
+一节把这幅图景变成矩阵本身的一个分解。
+
+\subsection{代码实现：计算特征值}
+\label{sec:ch04-eigen-code}
+
+NumPy 用 \texttt{np.linalg.eig} 计算特征值与特征向量。它把特征值作为向量
+返回，把单位特征向量作为矩阵的\emph{列}返回：
+
+\begin{lstlisting}
+import numpy as np
+
+A = np.array([[2.0, 1.0],
+              [1.0, 2.0]])
+
+eigvals, eigvecs = np.linalg.eig(A)
+eigvals                    # [3., 1.]
+eigvecs                    # [[0.7071, -0.7071],
+                           #  [0.7071,  0.7071]]
+
+v = eigvecs[:, 0]          # 第 0 列，而非第 0 行
+A @ v                      # [2.1213, 2.1213]
+eigvals[0] * v             # [2.1213, 2.1213]：A v = 3 v
+
+np.allclose(A @ eigvecs, eigvecs * eigvals)   # True：一次核对所有对
+eigvals.sum(), eigvals.prod()   # 4.0, 3.0：迹与行列式
+\end{lstlisting}
+
+最后一个检查用了广播：\texttt{eigvecs * eigvals} 把第 $j$ 列乘以
+\texttt{eigvals[j]}，因此它在一行中把每个 $j$ 的 $A\vect{v}_j$ 与
+$\lambda_j\vect{v}_j$ 做了比较。
+
+\begin{note}
+  在 NumPy 2.5 及以后，\texttt{eig} 打印结果时带一个尾随的
+  \texttt{+0.j}，如 \texttt{3.+0.j} 而非 \texttt{3.}。对本书中的矩阵，那个
+  额外部分总为零，可用 \texttt{.real} 去掉。对对称矩阵，改用
+  \texttt{np.linalg.eigh}，见下文。
+\end{note}
+
+对对称矩阵，\texttt{np.linalg.eigh} 更快更精确，返回普通浮点数，并按递增
+顺序排列特征值。它的特征向量是标准正交的，因此 $V^\top V = I$：
+
+\begin{lstlisting}
+eigvals, V = np.linalg.eigh(A)
+eigvals                    # [1., 3.]：升序
+V                          # [[-0.7071, 0.7071],
+                           #  [ 0.7071, 0.7071]]
+np.allclose(V.T @ V, np.eye(2))   # True：列标准正交
+\end{lstlisting}
+
+符号与 \texttt{eig} 返回的不同：$-\vect{v}$ 是与 $\vect{v}$ 一样好的特征向
+量，库不承诺给你哪一个。跨运行或跨库比较特征向量的代码应允许符号翻转。
+
+\Cref{tab:ch04-eigen-examples} 中特征向量太少的剪切，表现为一个重复的特征
+向量：
+
+\begin{lstlisting}
+shear = np.array([[1.0, 1.0],
+                  [0.0, 1.0]])
+eigvals, eigvecs = np.linalg.eig(shear)
+eigvals                    # [1., 1.]
+eigvecs                    # [[1., -1.],
+                           #  [0.,  0.]]：两列都沿 e1
+\end{lstlisting}
+
+幂迭代只需几行。每一步乘 $A$ 并重新归一化；最后 $\vect{x}^\top A \vect{x}$
+估计特征值，因为对单位特征向量 $\vect{v}^\top A \vect{v} = \lambda\,
+\vect{v}^\top \vect{v} = \lambda$：
+
+\begin{lstlisting}
+def power_iteration(A, x0, num_iters=50):
+    x = x0 / np.linalg.norm(x0)
+    for _ in range(num_iters):
+        x = A @ x
+        x = x / np.linalg.norm(x)        # 保持 x 为单位长度
+    return x @ A @ x, x
+
+power_iteration(A, np.array([1.0, 0.0]))
+# (3.0, [0.7071, 0.7071])
+\end{lstlisting}
+
+最后，$I - 2\eta A$ 的特征值在运行之前就预测了 $f(\vect{x}) = \vect{x}^\top
+A \vect{x}$ 上的梯度下降是否收敛：
+
+\begin{lstlisting}
+for lr in [0.1, 0.25, 0.35]:
+    factors = np.linalg.eigvalsh(np.eye(2) - 2 * lr * A)
+    x = np.array([-2.5, 1.2])
+    for _ in range(50):
+        x = x - lr * 2 * A @ x           # x^T A x 的梯度是 2 A x
+    print(lr, factors, x)
+# 0.1   [0.4, 0.8]    [0, 0]            收敛
+# 0.25  [-0.5, 0.5]   [0, 0]            收敛，之字形
+# 0.35  [-1.1, 0.3]   [-76.3, -76.3]    沿 (1, 1) 发散
+\end{lstlisting}
+
+$\eta = 0.35$ 的运行恰沿因子 $1 - 6\eta = -1.1$ 绝对值超过 $1$ 的那个特征
+向量爆炸。
+
+\section{奇异值分解}
+\label{sec:ch04-svd}
+
+特征向量只有在数量足够时才完整描述矩阵，谱定理对对称矩阵保证了这一点，
+一般则无保证。机器学习中的大多数矩阵不对称，许多甚至不是方阵：数据矩阵
+每行一个样本、每列一个特征。\emph{奇异值分解}（SVD）把特征向量的图景扩
+展到每个矩阵。我们先把 \Cref{thm:spectral} 变成一个分解，然后看矩阵不对称
+时有什么变化。
+
+\subsection{从特征向量到分解}
+\label{sec:ch04-eigendecomposition}
+
+设 $A$ 是对称 $n \times n$ 矩阵，有单位特征向量 $\vect{q}_1, \dots,
+\vect{q}_n$（由 \Cref{thm:spectral} 可取其两两正交）与特征值
+$\lambda_1, \dots, \lambda_n$。把特征向量并排作为矩阵 $Q$ 的列，把特征值放
+在 $\Lambda = \operatorname{diag}(\lambda_1, \dots, \lambda_n)$ 的对角线上。
+由矩阵乘积的列视角，$n$ 个方程 $A\vect{q}_i = \lambda_i \vect{q}_i$ 合起来说
+\[
+  AQ = Q\Lambda .
+\]
+$Q$ 的列标准正交，因此 $Q^\top Q = I$：$Q^\top Q$ 的元素 $(i, j)$ 是
+$\vect{q}_i^\top \vect{q}_j$，当 $i = j$ 时为 $1$，否则为 $0$。具有此性质的
+方阵称为\emph{正交}矩阵。它也满足 $QQ^\top = I$，因此 $Q^\top$ 撤销 $Q$，
+$Q$ 撤销 $Q^\top$。把 $AQ = Q\Lambda$ 右边乘 $Q^\top$ 得到\emph{特征分解}
+\begin{equation}
+  A = Q \Lambda Q^\top .
+  \label{eq:ch04-eigendecomposition}
+\end{equation}
+
+正交矩阵保持内积，$(Q\vect{x})^\top (Q\vect{y}) = \vect{x}^\top Q^\top Q
+\vect{y} = \vect{x}^\top \vect{y}$，因此也保持长度与角度。在平面上这只剩下
+旋转与反射。从右到左读 \cref{eq:ch04-eigendecomposition}，如我们读每个乘积
+那样，乘以对称矩阵分三步：
+\begin{enumerate}
+  \item $Q^\top$ 旋转空间，使特征向量与坐标轴对齐（$Q^\top \vect{q}_i =
+    \vect{e}_i$）；
+  \item $\Lambda$ 按特征值拉伸每个轴；
+  \item $Q$ 旋转回来，把每个轴带到其特征向量。
+\end{enumerate}
+对 \Cref{sec:ch04-eigen} 的矩阵，
+\[
+  \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}
+  =
+  \underbrace{\frac{1}{\sqrt2}
+    \begin{bmatrix} 1 & -1 \\ 1 & 1 \end{bmatrix}}_{Q}
+  \underbrace{\begin{bmatrix} 3 & 0 \\ 0 & 1 \end{bmatrix}}_{\Lambda}
+  \underbrace{\frac{1}{\sqrt2}
+    \begin{bmatrix} 1 & 1 \\ -1 & 1 \end{bmatrix}}_{Q^\top} :
+\]
+旋转 $-45^\circ$，把水平轴拉伸 $3$ 倍，再旋转回 $45^\circ$。每个对称矩阵都
+是沿垂直轴的拉伸，从一个旋转过的视角看。
+
+同一分解可写成外积之和，由矩阵乘积的外积视角~\eqref{eq:ch03-outer}：
+\[
+  A = \lambda_1 \vect{q}_1 \vect{q}_1^\top + \dots
+    + \lambda_n \vect{q}_n \vect{q}_n^\top .
+\]
+每项 $\vect{q}_i \vect{q}_i^\top$ 是到方向 $\vect{q}_i$ 上的投影，因为
+$\vect{q}_i \vect{q}_i^\top \vect{x} = (\vect{q}_i^\top \vect{x})\,
+\vect{q}_i$。对称矩阵把任何输入拆成它沿特征向量的分量并各自按特征值缩放。
+
+\subsection{定义}
+\label{sec:ch04-svd-def}
+
+对不对称或非方阵的矩阵，我们不能指望找到保持方向的方向：对 $m \ne n$ 的
+$m \times n$ 矩阵，$A\vect{v}$ 甚至不在与 $\vect{v}$ 相同的空间中。SVD 要求
+得更少。它不用一组垂直方向，而用两组：垂直的\emph{输入}方向 $\vect{v}_i$，
+$A$ 把它们送到垂直的\emph{输出}方向 $\vect{u}_i$，按因子 $\sigma_i \ge 0$
+缩放：
+\begin{equation}
+  A\vect{v}_i = \sigma_i \vect{u}_i .
+  \label{eq:ch04-svd-pairs}
+\end{equation}
+把这些方程收集进矩阵，正如我们对特征向量所做的那样，就得到分解。
+
+\begin{theorem}[奇异值分解]
+  \label{thm:svd}
+  每个 $m \times n$ 矩阵 $A$ 都可以分解为
+  \[
+    A = U \Sigma V^\top ,
+  \]
+  其中 $U$ 是 $m \times m$ 正交矩阵，$V$ 是 $n \times n$ 正交矩阵，$\Sigma$
+  是 $m \times n$ 矩阵，除对角线上 $\sigma_1 \ge \sigma_2 \ge \dots \ge 0$
+  之外全为零。
+\end{theorem}
+
+数 $\sigma_i$ 是 $A$ 的\emph{奇异值}，$U$ 的列 $\vect{u}_i$ 是其\emph{左奇
+异向量}，$V$ 的列 $\vect{v}_i$ 是其\emph{右奇异向量}。与特征值不同，奇异值
+从不为负，且按惯例从大到小排列。因为 $\Sigma$ 与 $A$ 同形状，形状对得上：
+\[
+  \underbrace{A}_{m \times n}
+  = \underbrace{U}_{m \times m}
+    \underbrace{\Sigma}_{m \times n}
+    \underbrace{V^\top}_{n \times n} .
+\]
+
+\paragraph{SVD 从何而来。}
+矩阵 $A^\top A$ 是 $n \times n$ 且对称，因为 $(A^\top A)^\top = A^\top A$。
+若 $A = U\Sigma V^\top$，则
+\[
+  A^\top A = V \Sigma^\top U^\top U \Sigma V^\top = V (\Sigma^\top \Sigma)
+  V^\top ,
+\]
+这是一个特征分解：右奇异向量 $\vect{v}_i$ 是 $A^\top A$ 的特征向量，奇异值
+的平方 $\sigma_i^2$ 是其特征值。这也说明了如何构造 SVD。取谱定理给出的
+$A^\top A$ 的标准正交特征向量 $\vect{v}_i$。其特征值为 $\|A\vect{v}_i\|^2 =
+\vect{v}_i^\top A^\top A \vect{v}_i \ge 0$，因此有平方根 $\sigma_i$。对每个
+$\sigma_i > 0$，设 $\vect{u}_i = A\vect{v}_i / \sigma_i$。这些输出方向也标准
+正交：
+\[
+  \vect{u}_i^\top \vect{u}_j
+  = \frac{\vect{v}_i^\top A^\top A \vect{v}_j}{\sigma_i \sigma_j}
+  = \frac{\sigma_j^2\, \vect{v}_i^\top \vect{v}_j}{\sigma_i \sigma_j} ,
+\]
+当 $i = j$ 时为 $1$，否则为 $0$。若它们不足 $m$ 个，用任意进一步的标准正交
+向量填满 $U$；它们在 $\Sigma$ 中乘零，不影响乘积。
+
+\begin{example}
+  \label{ex:ch04-svd}
+  取 \Cref{ex:ch03-matvec} 的矩阵，即 \Cref{fig:ch03-transforms} 的最后一
+  幅：
+  \[
+    A = \begin{bmatrix} 2 & -1 \\ 1 & 1 \end{bmatrix}, \qquad
+    A^\top A = \begin{bmatrix} 5 & -1 \\ -1 & 2 \end{bmatrix}.
+  \]
+  $A^\top A$ 的特征方程是 $\lambda^2 - 7\lambda + 9 = 0$，根为
+  $\lambda = (7 \pm \sqrt{13})/2$，因此奇异值是它们的平方根，
+  \[
+    \sigma_1 = \frac{\sqrt{13} + 1}{2} \approx 2.303, \qquad
+    \sigma_2 = \frac{\sqrt{13} - 1}{2} \approx 1.303 .
+  \]
+  $A^\top A$ 的相应单位特征向量为 $\vect{v}_1 \approx (0.957, -0.290)$ 与
+  $\vect{v}_2 \approx (0.290, 0.957)$，把 $A\vect{v}_i$ 除以 $\sigma_i$ 得到
+  $\vect{u}_1 \approx (0.957, 0.290)$ 与 $\vect{u}_2 \approx (-0.290, 0.957)$
+  。$V$ 与 $U$ 都是约 $16.8^\circ$ 的旋转，方向相反：
+  \[
+    A \approx
+    \underbrace{\begin{bmatrix} 0.957 & -0.290 \\ 0.290 & 0.957
+      \end{bmatrix}}_{U}
+    \underbrace{\begin{bmatrix} 2.303 & 0 \\ 0 & 1.303
+      \end{bmatrix}}_{\Sigma}
+    \underbrace{\begin{bmatrix} 0.957 & -0.290 \\ 0.290 & 0.957
+      \end{bmatrix}}_{V^\top} .
+  \]
+  这里 $V^\top$ 与 $U$ 恰是同一个 $+16.8^\circ$ 的旋转。作为核对，
+  $\sigma_1 \sigma_2 = (13 - 1)/4 = 3 = \det A$。
+\end{example}
+
+若 $A$ 对称且有非负特征值，如 \Cref{sec:ch04-eigendecomposition} 中那样，
+其 SVD 与特征分解重合，$U = V = Q$ 且 $\Sigma = \Lambda$。一般二者不同，奇
+异值不是特征值。剪切 $\bigl[\begin{smallmatrix} 1 & 1 \\ 0 & 1
+\end{smallmatrix}\bigr]$ 例如有单一特征值 $1$，但奇异值为 $1.618$ 与
+$0.618$：尽管它保持一个方向不动，却把某些向量拉伸超过一半、另一些压扁。
+
+\subsection{几何解释}
+\label{sec:ch04-svd-geometry}
+
+从右到左读 $A = U\Sigma V^\top$，每个矩阵分三步作用
+（\Cref{fig:ch04-svd}）：
+\begin{enumerate}
+  \item $V^\top$ 旋转（或反射）输入空间，使右奇异向量 $\vect{v}_i$ 与坐标
+    轴对齐；
+  \item $\Sigma$ 按 $\sigma_i$ 拉伸轴 $i$，且若 $m \ne n$，增加或丢弃坐标以
+    把维度从 $n$ 变为 $m$；
+  \item $U$ 旋转（或反射）输出空间，把轴 $i$ 带到左奇异向量 $\vect{u}_i$。
+\end{enumerate}
+这就是 \Cref{sec:ch03-plane-examples} 末尾的主张：无论矩阵看起来多复杂，它
+都是一个旋转、一个沿轴的拉伸与另一个旋转。只有中间一步改变长度，且它以
+最简单的方式做到。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=0.62, >=stealth]
+    \tikzset{
+      panelaxes/.style={gray!60},
+      stage/.style={->, thick, gray!70!black},
+      v1/.style={->, very thick, blue!60!black},
+      v2/.style={->, very thick, orange!85!black},
+    }
+    % (a) input: unit circle with right singular vectors
+    \begin{scope}
+      \draw[panelaxes] (-2.4,0) -- (2.4,0);
+      \draw[panelaxes] (0,-1.8) -- (0,1.8);
+      \fill[blue!10] (0,0) circle (1);
+      \draw[blue!50!black] (0,0) circle (1);
+      \draw[v1] (0,0) -- (0.957,-0.290) node[below right] {$\vect{v}_1$};
+      \draw[v2] (0,0) -- (0.290,0.957) node[above right] {$\vect{v}_2$};
+      \node[font=\small] at (0,-2.4) {(a) 输入};
+    \end{scope}
+    \draw[stage] (2.3,0.9) -- (3.7,0.9) node[midway, above] {$V^\top$};
+    % (b) after V^T: singular vectors on the axes
+    \begin{scope}[xshift=6cm]
+      \draw[panelaxes] (-2.4,0) -- (2.4,0);
+      \draw[panelaxes] (0,-1.8) -- (0,1.8);
+      \fill[blue!10] (0,0) circle (1);
+      \draw[blue!50!black] (0,0) circle (1);
+      \draw[v1] (0,0) -- (1,0) node[below right] {$\vect{e}_1$};
+      \draw[v2] (0,0) -- (0,1) node[above right] {$\vect{e}_2$};
+      \node[font=\small] at (0,-2.4) {(b) 旋转};
+    \end{scope}
+    \draw[stage] (8.3,0.9) -- (9.7,0.9) node[midway, above] {$\Sigma$};
+    % (c) after Sigma: axis-aligned ellipse
+    \begin{scope}[xshift=12.2cm]
+      \draw[panelaxes] (-2.6,0) -- (2.6,0);
+      \draw[panelaxes] (0,-1.8) -- (0,1.8);
+      \fill[blue!10] (0,0) ellipse [x radius=2.303, y radius=1.303];
+      \draw[blue!50!black] (0,0) ellipse [x radius=2.303, y radius=1.303];
+      \draw[v1] (0,0) -- (2.303,0) node[below=2pt] {$\sigma_1 \vect{e}_1$};
+      \draw[v2] (0,0) -- (0,1.303) node[above right] {$\sigma_2 \vect{e}_2$};
+      \node[font=\small] at (0,-2.4) {(c) 拉伸};
+    \end{scope}
+    \draw[stage] (14.9,0.9) -- (16.3,0.9) node[midway, above] {$U$};
+    % (d) after U: rotated ellipse, the image of the circle under A
+    \begin{scope}[xshift=19cm]
+      \draw[panelaxes] (-2.6,0) -- (2.6,0);
+      \draw[panelaxes] (0,-1.8) -- (0,1.8);
+      \fill[blue!10, rotate=16.845] (0,0)
+        ellipse [x radius=2.303, y radius=1.303];
+      \draw[blue!50!black, rotate=16.845] (0,0)
+        ellipse [x radius=2.303, y radius=1.303];
+      \draw[v1] (0,0) -- (2.204,0.667) node[right] {$\sigma_1 \vect{u}_1$};
+      \draw[v2] (0,0) -- (-0.378,1.247) node[above] {$\sigma_2 \vect{u}_2$};
+      \node[font=\small] at (0,-2.4) {(d) 旋转};
+    \end{scope}
+  \end{tikzpicture}
+  \caption{$A = \bigl[\begin{smallmatrix} 2 & -1 \\ 1 & 1 \end{smallmatrix}
+    \bigr]$ 的 SVD 三步。(a) 单位圆与右奇异向量。(b) $V^\top$ 把它们转到轴
+    上。(c) $\Sigma$ 按 $\sigma_1 \approx 2.30$ 与 $\sigma_2 \approx 1.30$
+    拉伸轴，把圆变成椭圆。(d) $U$ 把椭圆转到位。结果是 $A$ 下单位圆的像，
+    且 $A\vect{v}_i = \sigma_i \vect{u}_i$。}
+  \label{fig:ch04-svd}
+\end{figure}
+
+这幅图给 SVD 的每一部分一个含义：
+\begin{itemize}
+  \item 任何矩阵把单位圆（或球）映射到椭圆（或椭球）。奇异值是它轴的半长
+    ，左奇异向量 $\vect{u}_i$ 沿那些轴指向。
+  \item 右奇异向量 $\vect{v}_i$ 是落到轴上的输入方向。在
+    \Cref{fig:ch04-svd} 中，$\vect{v}_1$ 是 $A$ 拉伸最多的方向，$\vect{v}_2$
+    是拉伸最少的方向。
+  \item 因此 $\sigma_1$ 是 $A$ 能拉伸任何向量的最大因子：对每个 $\vect{x}$
+    有 $\|A\vect{x}\| \le \sigma_1 \|\vect{x}\|$，沿 $\vect{v}_1$ 取等。对方
+    阵，最小奇异值是最小拉伸，而比值 $\sigma_1 / \sigma_n$，即\emph{条件数}
+    ，度量矩阵对不同方向处理得有多不均匀。
+  \item 面积按拉伸之积缩放：对 $2 \times 2$ 矩阵 $|\det A| = \sigma_1
+    \sigma_2$，一般 $|\det A| = \sigma_1 \cdots \sigma_n$，因为旋转不改变体
+    积。
+\end{itemize}
+
+\paragraph{秩。}
+有些奇异值可能为零。若恰有 $r$ 个为正，则 $\Sigma$ 保留 $r$ 个坐标、其余设
+零，因此每个输出 $A\vect{x}$ 都是 $\vect{u}_1, \dots, \vect{u}_r$ 的组合。
+数 $r$ 是 $A$ 的\emph{秩}：其输出能取的独立方向数。
+\Cref{sec:ch03-plane-examples} 的投影奇异值为 $1$ 与 $0$，因此秩为 $1$，其
+输出在一条线上。这正是我们在那里注意到的信息丢失的精确版本：$n - r$ 个输
+入方向 $\vect{v}_{r+1}, \dots, \vect{v}_n$ 被送到 $\vect{0}$，从输出中无法
+恢复关于它们的任何信息。
+
+\paragraph{秩一块之和。}
+丢弃 $\sigma_i = 0$ 的项并再次用外积视角，
+\begin{equation}
+  A = \sigma_1 \vect{u}_1 \vect{v}_1^\top + \sigma_2 \vect{u}_2
+  \vect{v}_2^\top + \dots + \sigma_r \vect{u}_r \vect{v}_r^\top .
+  \label{eq:ch04-svd-sum}
+\end{equation}
+每项 $\vect{u}_i \vect{v}_i^\top$ 是秩一的矩阵：它度量输入沿 $\vect{v}_i$
+延伸多远，并把答案沿 $\vect{u}_i$ 送出。SVD 把任何矩阵写成这些最简单块之
+和，按重要性排序，$\sigma_i$ 是第 $i$ 块的权重。
+
+\subsection{保留最大的奇异值}
+\label{sec:ch04-low-rank}
+
+和式~\eqref{eq:ch04-svd-sum} 给出一种压缩矩阵的方法：只保留前 $k$ 项，
+\[
+  A_k = \sigma_1 \vect{u}_1 \vect{v}_1^\top + \dots
+    + \sigma_k \vect{u}_k \vect{v}_k^\top .
+\]
+这是\emph{截断 SVD}，秩为 $k$ 的矩阵。存储它需要 $k$ 个奇异值与 $k$ 对向量
+，共 $k(m + n + 1)$ 个数，而非 $A$ 的 $mn$ 个元素。要度量丢失多少，用
+\emph{Frobenius 范数} $\|A\|_F = \sqrt{\sum_{i,j} a_{ij}^2}$，即把矩阵看作
+一个长向量的范数。因为 $U$ 与 $V$ 保持长度，它等于
+$\sqrt{\sigma_1^2 + \dots + \sigma_r^2}$。
+
+\begin{theorem}[Eckart--Young~\cite{eckart1936approximation}]
+  \label{thm:eckart-young}
+  在所有秩至多为 $k$ 的 $m \times n$ 矩阵中，截断 SVD $A_k$ 在 Frobenius 范
+  数下最接近 $A$，且
+  \[
+    \|A - A_k\|_F = \sqrt{\sigma_{k+1}^2 + \dots + \sigma_r^2} .
+  \]
+\end{theorem}
+
+误差恰好由我们丢弃的那些奇异值组成。当奇异值下降得很快时，小的 $k$ 几乎
+捕获整个矩阵。真实数据常常看起来如此：几个强模式加一点噪声。
+\Cref{fig:ch04-singular-values} 展示了一个由三个随机模式加小随机噪声构成的
+$100 \times 50$ 矩阵的奇异值。三个奇异值突出，其余 $47$ 个小而近乎相等，
+是噪声的特征。保留 $k = 3$ 项存储 $453$ 个数而非 $5000$，仍以约 $5\%$ 的
+精度重现矩阵。它甚至比带噪声的原始矩阵更接近无噪声矩阵，因为被丢弃的项
+大多是噪声。下一节把同一思想用于数据集，其顶部奇异向量成为主成分。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.62\textwidth, height=0.36\textwidth,
+      xmin=0, xmax=16, ymin=0, ymax=88,
+      xlabel={索引 $i$}, ylabel={$\sigma_i$},
+      xtick={1,3,5,10,15}, ytick={0,20,40,60,80},
+      tick label style={font=\footnotesize},
+      label style={font=\small},
+      axis lines=left,
+    ]
+      \addplot[ycomb, very thick, blue!60!black, mark=*,
+        mark size=1.8pt] coordinates {
+        (1,79.17) (2,66.29) (3,63.85)};
+      \addplot[ycomb, thick, gray!70, mark=*, mark size=1.5pt]
+        coordinates {
+        (4,1.61) (5,1.58) (6,1.50) (7,1.47) (8,1.39) (9,1.38) (10,1.33)
+        (11,1.31) (12,1.28) (13,1.26) (14,1.23) (15,1.20)};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{由三个随机模式（秩 $3$ 矩阵）加小噪声构成的 $100 \times 50$ 矩阵
+    的前 $15$ 个奇异值。三个大奇异值（蓝色）承载模式；其余（灰色）是噪声
+    。}
+  \label{fig:ch04-singular-values}
+\end{figure}
+
+\begin{aibox}
+  微调大型语言模型通常更新每个权重矩阵的每个元素。\emph{LoRA}（低秩适应
+  ）改为冻结每个权重矩阵 $W$，学习一个低秩更新 $W + BA$，其中 $B$ 是
+  $d \times r$、$A$ 是 $r \times d$，秩 $r$ 很小。对 $d = 4096$ 与 $r = 8$，
+  更新有 $2 \cdot 4096 \cdot 8 = 65{,}536$ 个参数，而非 $4096^2 \approx
+  16.8$ 百万，约 $0.4\%$。该方法有效，因为把预训练模型适应到新任务所需的
+  变化，其大部分权重落在少数几个奇异方向上。同样的推理让截断 SVD 可以压
+  缩嵌入表与训练好的网络的权重矩阵。
+\end{aibox}
+
+\subsection{代码实现：计算 SVD}
+\label{sec:ch04-svd-code}
+
+\texttt{np.linalg.svd} 返回三个数组。两个细节几乎让每个人栽跟头：奇异值作
+为一维数组返回，而非矩阵 $\Sigma$；第三个数组是 $V^\top$ 而非 $V$。
+
+\begin{lstlisting}
+A = np.array([[2.0, -1.0],
+              [1.0,  1.0]])
+
+U, S, Vt = np.linalg.svd(A)
+S                          # [2.3028, 1.3028]：排序，最大在前
+U                          # [[-0.9571, -0.2898],
+                           #  [-0.2898,  0.9571]]
+Vt                         # [[-0.9571,  0.2898],   行是 v1, v2
+                           #  [ 0.2898,  0.9571]]
+
+np.allclose(U @ np.diag(S) @ Vt, A)        # True：A = U Sigma V^T
+np.allclose(A @ Vt[0], S[0] * U[:, 0])     # True：A v1 = sigma1 u1
+\end{lstlisting}
+
+与 \Cref{ex:ch04-svd} 相比，NumPy 翻转了 $\vect{u}_1$ 与 $\vect{v}_1$ 的符
+号。翻转一对匹配的符号保持 $\sigma_1 \vect{u}_1 \vect{v}_1^\top$ 不变，因
+此两个答案都对。因为 \texttt{Vt} 持有 $V^\top$，右奇异向量是它的\emph{行}
+，而左奇异向量是 \texttt{U} 的\emph{列}。
+
+\begin{warning}
+  写 \texttt{U @ S @ Vt} 会失败，或更糟——悄悄算出错误的东西，因为
+  \texttt{S} 是向量。用 \texttt{U @ np.diag(S) @ Vt}，或广播形式
+  \texttt{U * S @ Vt}，它把 \texttt{U} 的第 $i$ 列按 \texttt{S[i]} 缩放。还
+  要记住右奇异向量是 \texttt{Vt[i]}，而非 \texttt{Vt[:, i]}。
+\end{warning}
+
+奇异值是 $A^\top A$ 特征值的平方根，其乘积是 $|\det A|$：
+
+\begin{lstlisting}
+np.sqrt(np.linalg.eigvalsh(A.T @ A))   # [1.3028, 2.3028]：升序
+S.prod(), np.linalg.det(A)             # 3.0, 3.0
+\end{lstlisting}
+
+对非方阵，\texttt{full\_matrices=False} 返回紧凑形式，只在每边保留前
+$\min(m, n)$ 个奇异向量。这些是乘积实际用到的：
+
+\begin{lstlisting}
+rng = np.random.default_rng(0)
+L = rng.standard_normal((100, 3)) @ rng.standard_normal((3, 50))  # 秩 3
+M = L + 0.1 * rng.standard_normal((100, 50))   # 加小噪声
+
+U, S, Vt = np.linalg.svd(M)
+U.shape, S.shape, Vt.shape     # (100, 100), (50,), (50, 50)
+
+U, S, Vt = np.linalg.svd(M, full_matrices=False)
+U.shape, S.shape, Vt.shape     # (100, 50), (50,), (50, 50)
+
+S[:5]                          # [79.2, 66.3, 63.8, 1.6, 1.6]
+np.linalg.matrix_rank(M)       # 50：噪声使每个 sigma 非零
+\end{lstlisting}
+
+最后，截断 SVD。误差符合 Eckart--Young 公式，且 $k = 3$ 时近似比
+\texttt{M} 本身更接近无噪声矩阵 \texttt{L}：
+
+\begin{lstlisting}
+def truncate(U, S, Vt, k):
+    return U[:, :k] * S[:k] @ Vt[:k]       # 前 k 个秩一项
+
+def rel_err(X, Y):
+    return np.linalg.norm(X - Y) / np.linalg.norm(Y)  # Frobenius
+
+for k in [1, 2, 3, 10]:
+    Mk = truncate(U, S, Vt, k)
+    print(k, rel_err(Mk, M), rel_err(Mk, L))
+# 1   0.759  0.758
+# 2   0.528  0.526
+# 3   0.055  0.018     三项捕获模式
+# 10  0.045  0.037     额外项加回噪声
+
+M3 = truncate(U, S, Vt, 3)
+np.linalg.norm(M - M3), np.sqrt((S[3:]**2).sum())   # 相等
+rel_err(M, L)                  # 0.058：带噪声矩阵更远
+\end{lstlisting}
+
+对只需顶部几个奇异值的大矩阵，计算完整 SVD 是浪费的。
+\texttt{scipy.sparse.linalg.svds} 与
+\texttt{sklearn.utils.extmath.randomized\_svd} 只计算前 $k$ 项，快得多。
+
+\section{主成分分析}
+\label{sec:ch04-pca}
+
+有 $d$ 个特征的数据集生活在 $\R^d$ 中，但其点很少均匀填满那个空间。手写数
+字的像素与其邻居强相关，房屋的特征一起变动：更大的房子往往有更多卧室。
+这类数据的大部分变化沿少数几个方向发生。\emph{主成分分析}（PCA）找到那些
+方向，使我们能用几个数而非 $d$ 个数描述每个数据点，在二维中绘制高维数据
+，或剥去大多承载噪声的方向。它就是 \Cref{sec:ch04-eigendecomposition} 的特
+征分解与 \Cref{sec:ch04-low-rank} 的截断 SVD，作用于数据。
+
+\subsection{沿一个方向的方差}
+\label{sec:ch04-pca-variance}
+
+设数据为 $N \times d$ 矩阵 $X$，其行 $\vect{x}_1^\top, \dots,
+\vect{x}_N^\top$ 是数据点。PCA 关心点如何围绕其中心散布，而非中心在哪里，
+因此第一步总是从每行减去均值
+\[
+  \vect{\mu} = \frac{1}{N} \sum_{i=1}^N \vect{x}_i .
+\]
+记 $\tilde{\vect{x}}_i = \vect{x}_i - \vect{\mu}$ 为中心化后的点，$\tilde{X}$
+为中心化数据矩阵，其每列现在均值都为零。
+
+取单位向量 $\vect{w}$。点 $i$ 沿 $\vect{w}$ 的\emph{得分}是
+$z_i = \vect{w}^\top \tilde{\vect{x}}_i$，即其投影到过 $\vect{w}$ 直线上的
+带符号长度（\Cref{sec:ch03-geometry}）。由行视角，全部 $N$ 个得分合起来是
+向量 $\vect{z} = \tilde{X}\vect{w}$。它们均值为零，其方差——平均平方得分—
+—度量数据沿 $\vect{w}$ 有多散布：
+\begin{equation}
+  \operatorname{Var}(\vect{z})
+  = \frac{1}{N - 1} \sum_{i=1}^N z_i^2
+  = \frac{1}{N - 1} \|\tilde{X}\vect{w}\|^2
+  = \vect{w}^\top \Bigl( \frac{\tilde{X}^\top \tilde{X}}{N - 1} \Bigr)
+    \vect{w} .
+  \label{eq:ch04-var-direction}
+\end{equation}
+除以 $N - 1$ 而非 $N$ 是样本方差的惯例，其原因见 \Cref{chap:ch06}。它以同
+一因子改变每个方差，因此不影响 PCA 找到哪些方向。
+
+\cref{eq:ch04-var-direction} 中间的矩阵是数据的\emph{协方差矩阵}，
+\[
+  C = \frac{1}{N - 1}\, \tilde{X}^\top \tilde{X} .
+\]
+它是 $d \times d$ 且对称。由乘积的逐元素视角，其对角线元素 $c_{jj}$ 是特征
+$j$ 的方差，非对角元素 $c_{jk}$ 是特征 $j$ 与 $k$ 的\emph{协方差}：当二者
+倾向于同时高于各自均值时为正，当一个倾向高而另一个低时为负。
+式~\eqref{eq:ch04-var-direction} 说明协方差矩阵知道数据在每个方向的散布，
+而不仅沿坐标轴：沿 $\vect{w}$ 的方差是 $\vect{w}^\top C \vect{w}$。
+
+\begin{example}
+  \label{ex:ch04-pca-data}
+  取五个点 $(7, 5)$、$(3, 1)$、$(6, 2)$、$(4, 4)$ 与 $(5, 3)$。其均值为
+  $\vect{\mu} = (5, 3)$，中心化点为 $(2, 2)$、$(-2, -2)$、$(1, -1)$、
+  $(-1, 1)$ 与 $(0, 0)$。则
+  \[
+    \tilde{X}^\top \tilde{X}
+    = \begin{bmatrix} 10 & 6 \\ 6 & 10 \end{bmatrix},
+    \qquad
+    C = \frac14 \begin{bmatrix} 10 & 6 \\ 6 & 10 \end{bmatrix}
+      = \begin{bmatrix} 2.5 & 1.5 \\ 1.5 & 2.5 \end{bmatrix}.
+  \]
+  两个特征的方差都为 $2.5$，协方差 $1.5$ 为正：点沿对角线倾斜。沿
+  $\vect{e}_1$ 的方差是 $\vect{e}_1^\top C \vect{e}_1 = 2.5$；沿对角线方向
+  $\vect{w} = \frac{1}{\sqrt 2}(1, 1)$ 它是 $\vect{w}^\top C \vect{w} =
+  \frac12 (2.5 + 1.5 + 1.5 + 2.5) = 4$。
+\end{example}
+
+\subsection{定义}
+\label{sec:ch04-pca-def}
+
+\emph{第一主成分}是数据变化最大的方向：最大化 $\vect{w}^\top C \vect{w}$
+的单位向量 $\vect{w}$。因为 $C$ 对称，谱定理直接回答这个问题。设
+$\lambda_1 \ge \dots \ge \lambda_d$ 是 $C$ 的特征值，有标准正交特征向量
+$\vect{q}_1, \dots, \vect{q}_d$。任何单位向量可写为 $\vect{w} = c_1
+\vect{q}_1 + \dots + c_d \vect{q}_d$ 且 $c_1^2 + \dots + c_d^2 = 1$，于是
+\[
+  \vect{w}^\top C \vect{w}
+  = \lambda_1 c_1^2 + \dots + \lambda_d c_d^2
+  \le \lambda_1 (c_1^2 + \dots + c_d^2) = \lambda_1 .
+\]
+在 $\vect{w} = \vect{q}_1$ 处达到界。因此最大方差的方向是协方差矩阵的顶部
+特征向量，沿它的方差是顶部特征值。$C$ 的每个特征值都是方差，因此没有负
+的。
+
+在与 $\vect{q}_1$ 垂直的方向中重复论证得到 $\vect{q}_2$，依此类推。
+
+\begin{definition}[主成分]
+  \label{def:pca}
+  数据集\emph{主成分}是其协方差矩阵 $C$ 的单位特征向量 $\vect{q}_1, \dots,
+  \vect{q}_d$，按特征值 $\lambda_1 \ge \dots \ge \lambda_d$ 排序。特征值
+  $\lambda_j$ 是数据沿 $\vect{q}_j$ 的方差，而分数
+  \[
+    \frac{\lambda_j}{\lambda_1 + \dots + \lambda_d}
+  \]
+  是第 $j$ 个成分\emph{解释的方差比例}。
+\end{definition}
+
+分母是数据的总方差，即所有特征方差之和：$\lambda_1 + \dots + \lambda_d =
+\operatorname{tr} C$，由 \Cref{sec:ch04-eigen-compute} 的迹规则。主成分把那
+个总数以尽可能不均匀的方式分摊到 $d$ 个垂直方向上。
+
+要把数据\emph{降}到 $k$ 维，把前 $k$ 个主成分放进 $d \times k$ 矩阵 $W_k$
+的列并计算得分
+\[
+  \underbrace{Z}_{N \times k}
+  = \underbrace{\tilde{X}}_{N \times d} \; \underbrace{W_k}_{d \times k} .
+\]
+$Z$ 的第 $i$ 行给出点 $i$ 沿主成分的 $k$ 个坐标。要回到原始特征，把每个点
+映射到其投影，$\hat{\vect{x}}_i = \vect{\mu} + W_k \vect{z}_i$，或对所有点
+一次 $\hat{X} = Z W_k^\top + \mathbf{1}\vect{\mu}^\top$。
+
+\begin{example}
+  \label{ex:ch04-pca}
+  \Cref{ex:ch04-pca-data} 的协方差矩阵 $C = \bigl[\begin{smallmatrix} 2.5 &
+  1.5 \\ 1.5 & 2.5 \end{smallmatrix}\bigr]$ 有特征值 $\lambda_1 = 2.5 + 1.5
+  = 4$ 与 $\lambda_2 = 2.5 - 1.5 = 1$，沿 $\vect{q}_1 = \frac{1}{\sqrt2}(1,
+  1)$ 与 $\vect{q}_2 = \frac{1}{\sqrt2}(-1, 1)$，与 \Cref{sec:ch04-eigen}
+  的矩阵方向相同。第一成分解释 $4 / 5 = 80\%$ 的方差。沿 $\vect{q}_1$ 的得
+  分为
+  \[
+    \vect{z} = \tilde{X}\vect{q}_1
+    = (2\sqrt2,\ -2\sqrt2,\ 0,\ 0,\ 0)
+    \approx (2.83,\ -2.83,\ 0,\ 0,\ 0),
+  \]
+  其方差为 $(8 + 8)/4 = 4 = \lambda_1$，如所承诺。只保留这个成分就把每个点
+  替换为投影 $\vect{\mu} + z_i \vect{q}_1$：前两个点留在原地，其余三个都移
+  到均值 $(5, 3)$。丢失的平方距离 $2 + 2 + 0 = 4$ 是 $(N - 1)\lambda_2$，即
+  被丢弃成分的方差。
+\end{example}
+
+\paragraph{通过 SVD 做 PCA。}
+协方差矩阵是 $\tilde{X}^\top \tilde{X}$ 差一个常数，而
+\Cref{sec:ch04-svd-def} 表明 $\tilde{X}^\top \tilde{X}$ 的特征向量是
+$\tilde{X}$ 的右奇异向量。因此若 $\tilde{X} = U \Sigma V^\top$，
+\begin{itemize}
+  \item 主成分是中心化数据的右奇异向量 $\vect{v}_j$；
+  \item 方差是 $\lambda_j = \sigma_j^2 / (N - 1)$；
+  \item 得分是 $Z = \tilde{X} V_k = U_k \Sigma_k$，即 $U$ 的前 $k$ 列按奇异
+    值缩放。
+\end{itemize}
+实践中 PCA 就是这样计算的。它从不形成 $C$（那会平方奇异值并损失精度），且
+只需少数成分时用截断 SVD。它还带来了 Eckart--Young 定理：由 $k$ 个成分重构
+的 $\hat{X}$ 是中心化数据的最佳秩 $k$ 近似，因此其他任何 $k$ 个方向的选择
+都不会损失更少。
+
+\subsection{几何解释}
+\label{sec:ch04-pca-geometry}
+
+\Cref{fig:ch04-pca} 展示了一个 $60$ 个点的中心化云。其主成分是椭圆云团的轴
+：$\vect{q}_1$ 沿长轴，$\vect{q}_2$ 沿短轴。箭头长度为 $2\sqrt{\lambda_j}$，
+即每个方向标准差的两倍，半长相同的虚线椭圆勾勒出大多数点落处。这又是
+\Cref{fig:ch04-eigen} 的椭圆。协方差矩阵，如同任何对称矩阵，用其特征向量作
+轴描述一个椭圆，而这里那个椭圆就是数据的形状。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=0.85, >=stealth]
+    % (a) cloud with principal axes
+    \begin{scope}
+      \draw[gray!60] (-3.6,0) -- (3.6,0);
+      \draw[gray!60] (0,-3.2) -- (0,2.6);
+      \draw[dashed, gray!60!black, rotate=32.33] (0,0)
+        ellipse [x radius=2.812, y radius=0.817];
+      \foreach \p in {
+          (0.31,0.69), (0.82,-0.24), (1.17,0.98), (-0.86,-0.12), (0.46,0.48), (-0.07,0.32),
+          (-0.95,-0.60), (-0.79,-0.07), (0.16,-0.04), (-0.99,-0.68), (0.11,-0.06), (1.57,1.53),
+          (-3.25,-2.93), (-0.10,-0.26), (0.27,0.32), (3.24,1.27), (-1.00,0.64), (0.76,0.86),
+          (-0.27,-1.07), (0.24,0.24), (-1.50,-1.22), (0.17,-0.41), (-0.13,0.02), (0.21,-0.13),
+          (0.63,0.92), (0.68,-0.04), (1.17,0.43), (1.52,0.30), (1.30,0.78), (-1.62,-1.08),
+          (0.04,0.22), (-1.05,-1.21), (0.43,0.02), (0.17,0.58), (-2.32,-1.15), (1.80,0.91),
+          (-1.28,-0.27), (0.16,0.65), (-0.08,-0.86), (-0.01,-0.22), (1.06,0.76), (-1.93,-1.76),
+          (1.09,1.06), (-0.85,-0.45), (0.53,0.62), (1.18,0.87), (-0.03,-0.13), (2.06,-0.07),
+          (-0.17,-0.04), (-2.03,-0.94), (-1.09,-0.09), (-0.31,0.25), (1.63,1.20), (-0.80,-1.30),
+          (2.49,1.41), (-0.96,-0.43), (-0.45,0.27), (0.08,0.09), (-1.08,-0.31), (-1.57,-0.48)} {
+        \fill[blue!55!black, opacity=0.75] \p circle (1.6pt);
+      }
+      \draw[->, very thick, orange!85!black] (0,0) -- (2.376,1.504)
+        node[above right, font=\small] {$2\sqrt{\lambda_1}\, \vect{q}_1$};
+      \draw[->, very thick, green!45!black] (0,0) -- (-0.437,0.691)
+        node[above left, font=\small] {$2\sqrt{\lambda_2}\, \vect{q}_2$};
+      \node[font=\small] at (0,-3.7) {(a) 主轴};
+    \end{scope}
+    % (b) projection onto the first component
+    \begin{scope}[xshift=8.2cm]
+      \draw[gray!60] (-3.6,0) -- (3.6,0);
+      \draw[gray!60] (0,-3.2) -- (0,2.6);
+      \draw[thick, orange!85!black] (-3.38,-2.14) -- (3.38,2.14)
+        node[above, font=\small] {$\vect{q}_1$};
+      \foreach \x/\y/\a/\b in {
+          0.31/0.69/0.53/0.34, 0.82/-0.24/0.47/0.30, 1.17/0.98/1.28/0.81, -0.86/-0.12/-0.67/-0.42,
+          0.46/0.48/0.55/0.35, -0.07/0.32/0.10/0.06, -0.95/-0.60/-0.95/-0.60, -0.79/-0.07/-0.59/-0.37,
+          0.16/-0.04/0.10/0.06, -0.99/-0.68/-1.01/-0.64, 0.11/-0.06/0.06/0.03, 1.57/1.53/1.81/1.15,
+          -3.25/-2.93/-3.65/-2.31, -0.10/-0.26/-0.19/-0.12, 0.27/0.32/0.34/0.22, 3.24/1.27/2.89/1.83,
+          -1.00/0.64/-0.43/-0.27, 0.76/0.86/0.93/0.59, -0.27/-1.07/-0.67/-0.43, 0.24/0.24/0.28/0.18,
+          -1.50/-1.22/-1.62/-1.03, 0.17/-0.41/-0.06/-0.04, -0.13/0.02/-0.08/-0.05, 0.21/-0.13/0.09/0.06,
+          0.63/0.92/0.87/0.55, 0.68/-0.04/0.47/0.30, 1.17/0.43/1.03/0.65, 1.52/0.30/1.22/0.77,
+          1.30/0.78/1.28/0.81, -1.62/-1.08/-1.64/-1.04, 0.04/0.22/0.13/0.08, -1.05/-1.21/-1.30/-0.82,
+          0.43/0.02/0.31/0.20, 0.17/0.58/0.38/0.24, -2.32/-1.15/-2.17/-1.38, 1.80/0.91/1.70/1.07,
+          -1.28/-0.27/-1.03/-0.65, 0.16/0.65/0.41/0.26, -0.08/-0.86/-0.44/-0.28, -0.01/-0.22/-0.11/-0.07,
+          1.06/0.76/1.10/0.70, -1.93/-1.76/-2.17/-1.38, 1.09/1.06/1.25/0.79, -0.85/-0.45/-0.82/-0.52,
+          0.53/0.62/0.66/0.42, 1.18/0.87/1.24/0.78, -0.03/-0.13/-0.08/-0.05, 2.06/-0.07/1.44/0.91,
+          -0.17/-0.04/-0.14/-0.09, -2.03/-0.94/-1.87/-1.18, -1.09/-0.09/-0.82/-0.52, -0.31/0.25/-0.11/-0.07,
+          1.63/1.20/1.70/1.08, -0.80/-1.30/-1.16/-0.73, 2.49/1.41/2.42/1.53, -0.96/-0.43/-0.88/-0.56,
+          -0.45/0.27/-0.20/-0.12, 0.08/0.09/0.10/0.06, -1.08/-0.31/-0.91/-0.57, -1.57/-0.48/-1.34/-0.85} {
+        \draw[gray!65] (\x,\y) -- (\a,\b);
+        \fill[blue!55!black, opacity=0.75] (\x,\y) circle (1.6pt);
+        \fill[orange!85!black] (\a,\b) circle (1.3pt);
+      }
+      \node[font=\small] at (0,-3.7) {(b) 投影到 $\vect{q}_1$};
+    \end{scope}
+  \end{tikzpicture}
+  \caption{$60$ 个中心化点的 PCA。(a) 主成分是云团的轴；每个箭头长度为沿它
+    标准差的两倍，虚线椭圆半长相同。(b) 降到一维把每个点（蓝色）替换为其
+    到第一成分的投影（橙色）。PCA 选择使投影尽可能散布的线，这等同于使灰
+    色线段尽可能短。}
+  \label{fig:ch04-pca}
+\end{figure}
+
+\paragraph{最大方差，最小误差。}
+面板 (b) 展示了描述最佳线的两种方式。对每个中心化点，到 $\vect{w}$ 的投影
+与剩下的垂直部分构成直角三角形，因此由勾股定理
+\[
+  \|\tilde{\vect{x}}_i\|^2
+  = \underbrace{(\vect{w}^\top \tilde{\vect{x}}_i)^2}_{\text{投影}}
+  + \underbrace{\|\tilde{\vect{x}}_i - (\vect{w}^\top \tilde{\vect{x}}_i)
+    \vect{w}\|^2}_{\text{到线的平方距离}} .
+\]
+左边不依赖 $\vect{w}$。对所有点求和，使投影大的线必使距离小。最大化投影
+的方差与最小化点到线的总平方距离是同一问题，PCA 同时解决两者。第二种视角
+往往更有用：PCA 找到穿过均值的、最佳拟合数据的 $k$ 维平面。
+
+注意距离是垂直于线测量的。这不是线性回归拟合的线，后者最小化竖直距离，因
+为它用其他变量预测一个变量。PCA 同等对待所有特征，不预测任何一个。
+
+\paragraph{坐标的旋转。}
+保留全部 $d$ 个成分，$Z = \tilde{X}Q$ 只是新坐标下的数据：因为 $Q$ 正交，
+这旋转（或反射）云团使其主轴与坐标轴对齐。在新坐标下特征\emph{不相关}。
+得分的协方差矩阵是
+\[
+  \frac{1}{N - 1} Z^\top Z = Q^\top C\, Q = \Lambda ,
+\]
+它是对角的：对角线上是方差 $\lambda_j$，任意两个成分间协方差为零。降维于
+是只是丢弃方差最小的坐标。
+
+\paragraph{PCA 看不到的。}
+几何图景也展示了 PCA 的局限。
+\begin{itemize}
+  \item \emph{它依赖单位。} 方差以每个特征平方单位度量。在
+    \Cref{sec:ch03-matrices} 的房屋数据中，以平方米计的面积变化远大于卧室数
+    ，因此第一成分几乎恰是面积轴并解释 $98.5\%$ 的方差。当特征以不同单位
+    度量时，先把每个除以它的标准差，使每个特征方差为 $1$。此时房屋数据的
+    第一成分几乎同权地对待三个特征，解释 $92.5\%$。
+  \item \emph{它只找平面结构。} 围绕圆或沿曲面散布的点没有单一最佳线或平面
+    ，PCA 会报告几个大小相近的成分。
+  \item \emph{大方差不等于重要。} PCA 保留数据变化最大的方向，它们未必是
+    对给定预测任务重要的方向。
+\end{itemize}
+
+\begin{aibox}
+  观察高维数据时，PCA 是首选。要观察模型如何组织其嵌入，把它们投影到前两
+  个主成分并绘制；簇与诸如“单数到复数”之类的方向会立刻显现。研究神经网络
+  内部机制的研究者出于同样原因对隐藏激活做 PCA，而诸如
+  t-SNE~\cite{vandermaaten2008tsne} 与 UMAP~\cite{mcinnes2018umap} 之类的非
+  线性工具通常运行在前 $50$ 个左右的主成分上，而非原始数据上。在深度学习
+  之前，PCA 也是标准预处理步骤，用于在训练模型前收缩输入、去除噪声。
+\end{aibox}
+
+\subsection{代码实现：从零与用 scikit-learn 做 PCA}
+\label{sec:ch04-pca-code}
+
+PCA 在 SVD 之上只需几行。函数返回均值、前 $k$ 个主成分（作为 \texttt{W}
+的列）与每个成分的方差：
+
+\begin{lstlisting}
+def pca(X, k):
+    mu = X.mean(axis=0)
+    Xc = X - mu                                   # 中心化数据
+    U, S, Vt = np.linalg.svd(Xc, full_matrices=False)
+    W = Vt[:k].T                                  # 成分作为列
+    var = S**2 / (len(X) - 1)                     # 每个成分的方差
+    return mu, W, var
+\end{lstlisting}
+
+在 \Cref{ex:ch04-pca-data} 的五个点上：
+
+\begin{lstlisting}
+X = np.array([[7.0, 5.0], [3.0, 1.0], [6.0, 2.0],
+              [4.0, 4.0], [5.0, 3.0]])
+
+mu, W, var = pca(X, k=1)
+mu                         # [5., 3.]
+W                          # [[-0.7071], [-0.7071]]：q1，差符号
+var                        # [4., 1.]
+var / var.sum()            # [0.8, 0.2]：方差比例
+
+Z = (X - mu) @ W           # 得分：[[-2.83], [2.83], [0], [0], [0]]
+X_hat = Z @ W.T + mu       # [[7, 5], [3, 1], [5, 3], [5, 3], [5, 3]]
+((X - X_hat)**2).sum()     # 4.0：丢失的平方距离
+\end{lstlisting}
+
+SVD 返回了 $-\vect{q}_1$，因此得分与 \Cref{ex:ch04-pca} 符号相反；投影
+\texttt{X\_hat} 不变。通过协方差矩阵得到同样的方差，升序：
+
+\begin{lstlisting}
+C = np.cov(X, rowvar=False)        # 行是观测
+C                                  # [[2.5, 1.5], [1.5, 2.5]]
+np.linalg.eigvalsh(C)              # [1., 4.]
+\end{lstlisting}
+
+\begin{note}
+  \texttt{np.cov} 默认假设每个\emph{行}是变量、每个列是观测，与本书及
+  scikit-learn 的数据矩阵约定相反。传 \texttt{rowvar=False}，否则你会得到
+  $N \times N$ 矩阵而非 $d \times d$。
+\end{note}
+
+\paragraph{一个真实数据集。}
+scikit-learn 自带的数字数据集~\cite{pedregosa2011sklearn}，是 UCI 手写数字
+光学识别数据~\cite{alpaydin1998digits} 的一份副本，有 $1797$ 张手写数字图
+像，每张 $8 \times 8$ 像素，像 \Cref{sec:ch03-examples} 中那样展平为
+$\R^{64}$ 中的向量。数据真正用了多少个方向？
+
+\begin{lstlisting}
+from sklearn.datasets import load_digits
+
+X = load_digits().data         # 形状 (1797, 64)，像素值 0 到 16
+mu, W, var = pca(X, k=2)
+
+ratio = var / var.sum()
+ratio[:5]                      # [0.149, 0.136, 0.118, 0.084, 0.058]
+np.cumsum(ratio)[[1, 9, 19, 29]]   # [0.285, 0.738, 0.894, 0.959]
+np.searchsorted(np.cumsum(ratio), 0.9) + 1    # 90% 需 21 个成分
+
+Z = (X - mu) @ W               # 形状 (1797, 2)：每张图 2 个数
+\end{lstlisting}
+
+$64$ 个方向中的 $21$ 个承载 $90\%$ 的方差。两个只承载 $28.5\%$，但即使它们
+也出奇好地把数字分开。\Cref{fig:ch04-digits} 按两个得分绘制了其中 $300$
+张图像。零、四、六各自成区，中间重叠的组是在模糊的 $8 \times 8$ 图中看起
+来相像的数字。
+
+\begin{figure}[ht]
+  \centering
+  \colorlet{digit0}{blue!70!black}
+  \colorlet{digit1}{orange!85!black}
+  \colorlet{digit2}{green!50!black}
+  \colorlet{digit3}{red!75!black}
+  \colorlet{digit4}{violet!80!black}
+  \colorlet{digit5}{brown!80!black}
+  \colorlet{digit6}{magenta!75!black}
+  \colorlet{digit7}{gray!60!black}
+  \colorlet{digit8}{olive!85!black}
+  \colorlet{digit9}{cyan!60!black}
+  \begin{tikzpicture}[
+    digitlabel/.style={font=\scriptsize\bfseries\sffamily, inner sep=0pt}]
+    \begin{axis}[
+      width=0.72\textwidth, height=0.6\textwidth,
+      xmin=-34, xmax=34, ymin=-32, ymax=30,
+      xlabel={第一主成分}, ylabel={第二主成分},
+      tick label style={font=\footnotesize},
+      label style={font=\small},
+      axis lines=box,
+    ]
+      \foreach \x/\y/\d in {
+      -27.4/-3.8/4, 0.3/10.6/1, 17.2/-4.2/3, -10.3/23.6/1, 3.0/14.8/7, 13.1/-6.9/9,
+      -1.3/14.2/7, 8.7/-4.6/5, -4.2/-5.1/8, -8.3/5.3/1, -20.8/7.1/4, -17.3/-13.8/6,
+      -9.9/23.7/1, -1.7/12.0/5, 1.7/-22.7/0, 9.4/6.7/2, 7.2/-24.0/0, -17.5/-12.6/6,
+      -30.0/-8.0/4, 2.6/17.7/7, -18.4/15.0/4, 1.3/-1.0/5, 0.2/17.5/7, -6.3/11.3/7,
+      8.9/11.8/3, 12.9/11.1/2, 14.3/5.1/2, -3.8/-0.8/5, -28.2/-7.8/4, 6.8/3.5/8,
+      7.4/20.6/7, 2.6/-7.2/1, -20.8/-7.7/6, -8.5/1.4/5, -17.2/-9.6/6, 6.4/3.8/8,
+      11.5/4.3/2, 4.9/1.4/1, 1.9/7.3/5, 6.5/-12.6/9, -0.7/15.0/7, -6.3/7.3/2,
+      -25.2/-11.2/4, 15.4/12.4/2, 17.7/-5.2/3, -7.9/5.8/5, 15.9/1.4/3, -0.6/9.4/8,
+      -7.2/9.9/1, 8.7/-14.1/9, -5.7/10.4/7, 2.3/3.4/1, 0.3/-19.4/0, 2.2/13.3/7,
+      0.9/-22.7/0, 1.4/19.3/7, 23.2/6.5/3, -7.5/18.9/1, 1.3/14.5/7, -28.9/0.7/4,
+      -3.8/2.9/8, -3.4/12.0/8, -9.6/-10.6/0, 16.7/-14.0/5, 18.9/-12.7/9, 10.6/4.3/2,
+      -14.5/-13.9/6, 15.9/-15.0/5, -2.3/-18.2/0, -22.3/1.3/4, -8.7/13.3/7, -2.8/7.5/2,
+      -1.3/-3.2/5, -22.4/6.7/4, -20.5/-4.8/4, -10.9/9.2/1, -6.8/-20.9/0, -14.3/22.4/1,
+      9.5/8.6/2, -0.7/26.3/1, 21.9/-2.3/3, -21.3/-7.0/6, -19.0/-18.4/6, -10.2/18.5/1,
+      -5.0/-20.8/0, -14.6/-11.4/6, -0.1/18.6/8, -7.7/8.7/5, 16.8/9.0/3, -4.8/1.6/5,
+      13.8/6.6/3, -24.1/0.5/4, 5.4/-2.0/3, 7.1/-0.2/8, 12.4/8.6/2, -19.9/-8.2/6,
+      -7.6/10.9/1, 5.2/-2.5/1, -18.4/-13.5/6, 5.7/22.4/7, -14.4/-3.2/4, -1.7/8.3/7,
+      2.0/10.5/2, 19.5/-3.3/3, 12.8/-10.3/3, 8.6/-18.1/0, -8.1/-8.7/5, -14.1/-8.1/6,
+      -16.0/9.9/4, -2.5/10.5/1, 2.0/-6.3/5, 7.9/13.3/9, 11.7/-6.7/3, -7.9/8.4/5,
+      2.2/18.7/7, 8.1/21.4/7, 2.8/17.5/7, -14.8/17.5/1, -29.5/-6.8/4, -1.7/12.9/5,
+      -9.9/6.1/5, 1.3/-23.8/0, 10.1/5.6/2, 21.3/-1.8/3, 6.5/4.7/2, -4.9/18.1/8,
+      -1.7/13.3/8, -16.2/-10.2/6, -2.5/5.4/8, -20.2/6.1/4, -10.1/9.5/8, -17.3/1.5/4,
+      6.7/18.2/7, 4.3/2.7/2, 8.1/-4.4/8, 3.9/-2.9/2, -4.1/-18.3/0, 3.8/8.2/8,
+      5.7/-8.7/5, 7.7/19.2/9, 2.4/4.9/2, 3.9/10.7/5, -6.6/13.9/2, 10.2/-14.7/9,
+      -18.9/-6.0/6, -4.8/11.7/7, 1.2/21.3/7, 7.3/-6.2/1, -3.4/-11.4/5, -15.1/4.3/4,
+      13.9/-1.6/3, 20.1/-6.6/3, 8.3/-0.7/8, -14.4/-12.4/6, 14.6/2.6/2, -1.5/14.1/7,
+      12.3/-5.3/5, -6.5/15.9/1, 7.1/-2.6/8, 16.7/11.0/2, 18.0/-13.7/9, -13.5/-12.8/6,
+      1.6/0.2/1, -5.0/4.7/1, 7.6/-10.5/1, 18.1/2.9/3, 6.1/5.6/2, -14.6/7.9/1,
+      -10.4/6.8/8, 19.4/-11.2/9, 10.2/2.4/8, -29.5/-9.4/4, -0.8/17.4/7, -14.1/-16.9/6,
+      -14.7/-18.7/6, 12.6/11.9/2, 2.7/-22.6/0, 5.9/-1.2/8, 10.8/6.6/2, 19.1/-10.2/9,
+      13.9/-11.9/5, -2.6/-19.2/0, 3.5/11.7/8, 0.8/9.8/8, 1.9/7.0/1, -6.6/-23.5/0,
+      -15.6/-11.5/6, -2.6/-20.9/0, -3.9/-23.2/0, -6.7/-23.7/0, 3.1/13.9/7, -15.6/-6.4/6,
+      5.8/-0.2/5, 4.1/-8.4/9, -19.8/-11.1/6, -1.7/-18.9/0, 20.9/-3.1/3, -2.6/8.6/7,
+      8.2/-4.5/3, 9.0/-12.7/9, -17.4/-15.2/0, -19.4/-8.0/6, -23.3/10.4/4, -14.6/-9.4/0,
+      -4.8/5.2/7, -15.8/-17.2/6, -2.4/12.7/7, 3.5/-0.5/5, 23.3/12.9/3, -17.5/-4.6/4,
+      4.1/-0.8/9, -1.5/-1.4/2, -6.7/-22.4/0, -1.1/23.6/7, -21.0/-13.3/4, -4.9/-19.3/0,
+      -2.5/12.9/7, 6.0/2.9/2, 5.3/-1.2/8, -4.5/11.0/5, 11.4/-5.2/8, 2.7/6.9/2,
+      -4.9/20.4/7, -16.0/-15.2/6, -17.0/-17.2/6, 17.7/-14.6/9, -24.1/-6.1/6, 19.7/0.1/3,
+      -1.0/-2.6/9, 14.0/-5.2/9, 19.8/7.9/3, -2.6/25.3/1, -13.7/-6.7/4, 14.2/-5.8/3,
+      -12.0/-9.0/6, 1.8/-21.6/0, 27.9/-5.6/3, -5.5/9.5/7, 1.4/-22.2/0, -21.7/-7.2/6,
+      1.2/17.0/4, -0.5/-3.3/9, -25.1/4.1/4, 8.7/7.7/2, 0.9/-23.8/0, -1.3/5.8/1,
+      -4.1/16.2/7, -16.8/-8.0/6, 8.4/-6.2/9, -1.4/2.3/5, -5.5/-13.6/6, 14.1/-11.2/9,
+      4.5/21.5/5, 4.3/17.6/5, -3.4/4.8/5, 9.8/-1.4/2, -1.9/18.4/1, -14.7/-15.0/6,
+      9.2/-11.3/9, -18.8/-2.4/6, 0.9/-11.5/0, -8.9/21.1/7, -27.3/0.6/4, -4.3/15.6/8,
+      -3.9/19.6/7, 3.4/8.8/8, 1.3/-3.8/8, 21.0/-10.0/9, 2.5/4.0/8, 0.2/3.7/8,
+      -17.9/-15.6/6, -1.2/5.3/8, 0.8/9.2/1, 6.8/-10.7/1, -5.5/26.8/1, 9.9/4.9/2,
+      2.6/2.6/5, 3.7/2.3/2, -1.8/10.8/8, 3.2/11.3/9, 4.6/-23.0/0, 5.2/17.6/8,
+      -6.7/-12.1/5, 12.1/10.5/2, 3.7/15.0/8, -2.7/9.7/8, 22.2/-1.7/3, -13.6/-12.1/6,
+      19.4/-9.7/9, 24.8/-4.8/3, 2.5/-24.7/0, -24.4/2.9/4, 18.1/-12.1/9, -3.6/11.3/8,
+      -23.3/-4.3/4, -14.6/-17.1/6, -0.3/-20.0/0, -9.4/-0.9/6, -3.8/0.2/5, 6.0/11.2/5
+      } {
+        \edef\temp{\noexpand\node[digitlabel, text=digit\d]
+          at (axis cs:\x,\y) {\d};}
+        \temp
+      }
+    \end{axis}
+  \end{tikzpicture}
+  \caption{UCI 数字数据集~\cite{alpaydin1998digits}（随 scikit-learn 分发）中
+    的 $300$ 张手写数字，每张 $64$ 维图像按其在前两个主成分上的得分放置，
+    画成其标签。两个方向只解释 $28.5\%$ 的方差，但若干数字已各占其区。}
+  \label{fig:ch04-digits}
+\end{figure}
+
+从 $k$ 个成分重构并度量相对数据散布的误差，展示了权衡。由 Eckart--Young，
+误差恰为 $\sqrt{1 - \text{(保留的方差比例)}}$：
+
+\begin{lstlisting}
+for k in [2, 10, 21, 30]:
+    mu, W, var = pca(X, k)
+    X_hat = (X - mu) @ W @ W.T + mu
+    err = np.linalg.norm(X - X_hat) / np.linalg.norm(X - mu)
+    print(k, err)
+# 2   0.846
+# 10  0.512
+# 21  0.311
+# 30  0.202
+\end{lstlisting}
+
+实践中用 scikit-learn 的 \texttt{PCA}，它包装同样的 SVD，选一致的符号，并
+能从目标方差比例为你选择 $k$：
+
+\begin{lstlisting}
+from sklearn.decomposition import PCA
+
+pca2 = PCA(n_components=2).fit(X)
+pca2.explained_variance_           # [179.0, 163.7]：我们的 var[:2]
+pca2.explained_variance_ratio_     # [0.149, 0.136]
+pca2.components_.shape             # (2, 64)：成分作为 ROWS
+Z = pca2.transform(X)              # 中心化，再投影
+
+PCA(n_components=0.9).fit(X).n_components_   # 21
+\end{lstlisting}
+
+注意 \texttt{components\_} 把主成分存为行，如 \texttt{Vt} 那样，因此它是我
+们 \texttt{W} 的转置。当特征以不同单位度量时，先标准化它们，例如用
+\texttt{sklearn.preprocessing} 中的 \texttt{StandardScaler}，如
+\Cref{sec:ch04-pca-geometry} 所述。
+
+\section{总结}
+\label{sec:ch04-summary}
+
+\begin{itemize}
+  \item 方阵的\emph{特征向量}是其方向不被矩阵改变的非零向量：
+    $A\vect{v} = \lambda\vect{v}$。\emph{特征值} $\lambda$ 说明沿它的向量是
+    被拉伸、收缩、翻转还是压到零。
+  \item 重复相乘对特征向量作用为幂，$A^k\vect{v} = \lambda^k\vect{v}$，因此
+    尺寸最大的特征值在许多步后占主导。这驱动幂迭代、循环网络的梯度爆炸与
+    消失，以及梯度下降的步长限制（由二阶导数矩阵的最大特征值设定）。
+  \item 特征值解 $\det(A - \lambda I) = 0$。它们之和为迹、之积为行列式。实
+    践中对对称矩阵用 \texttt{np.linalg.eigh}（递增顺序返回），否则用
+    \texttt{np.linalg.eig}。
+  \item 一般矩阵可能特征向量太少或没有，但\emph{对称}矩阵有 $n$ 个正交的
+    （\emph{谱定理}）。它分解为 $A = Q\Lambda Q^\top$：旋转、沿轴拉伸、旋
+    转回来。
+  \item 任何形状的每个矩阵都有\emph{奇异值分解} $A = U\Sigma V^\top$，$U$
+    与 $V$ 正交，奇异值 $\sigma_1 \ge \sigma_2 \ge \dots \ge 0$。它把输入方
+    向与输出方向配对，$A\vect{v}_i = \sigma_i\vect{u}_i$。$\vect{v}_i$ 是
+    $A^\top A$ 的特征向量，特征值为 $\sigma_i^2$。
+  \item 几何上，每个矩阵是一个旋转、一个沿轴的拉伸与另一个旋转。它把单位
+    球映射到半轴为 $\sigma_i \vect{u}_i$ 的椭球；$\sigma_1$ 是最大拉伸，非零
+    奇异值的个数是\emph{秩}。
+  \item SVD 把矩阵写成秩一块之和 $\sigma_i \vect{u}_i \vect{v}_i^\top$。保留
+    $k$ 个最大的给出最佳秩 $k$ 近似（Eckart--Young），误差由被丢弃的奇异值
+    组成。这支撑了压缩、去噪与 LoRA。
+  \item \emph{主成分分析}中心化数据并找到最大方差的方向：协方差矩阵
+    $C = \tilde{X}^\top\tilde{X}/(N - 1)$ 的特征向量，或等价地中心化数据的
+    右奇异向量。特征值 $\lambda_j$ 是沿成分 $j$ 的方差。
+  \item 投影到前 $k$ 个成分尽可能多地保留方差，并等价地最小化点到 $k$ 维平
+    面的平方垂直距离。新坐标不相关。
+  \item PCA 依赖特征的单位，因此以不同单位度量的特征要先标准化。它只找平
+    面结构，且大方差不等于重要。代码中注意 \texttt{np.linalg.svd} 返回
+    $V^\top$，且它与 scikit-learn 的 \texttt{PCA} 都把成分存为行。
+\end{itemize}

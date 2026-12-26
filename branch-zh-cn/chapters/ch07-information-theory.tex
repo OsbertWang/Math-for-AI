@@ -1,0 +1,1109 @@
+\chapter{信息论：熵、交叉熵与 KL 散度}
+\label{chap:ch07}
+
+% 本章目标：度量不确定性以及分布之间的不匹配，并说明交叉熵损失以及
+% VAE、蒸馏与 RLHF 背后的 KL 散度是同一个思想。
+
+\Cref{chap:ch06} 从最大似然推导出了交叉熵损失：一个被训练成使观测标签更可能
+的分类器，最终在最小化 $-\sum_k y_k \log \hat{p}_k$。推导是完整的，却留下了
+名字未加解释。``熵''是来自物理学的词，它通过\emph{信息论}进入机器学习——那是
+克劳德·香农~\cite{shannon1948mathematical} 于 1948 年创立的关于通信的数学，旨在
+回答一个实际问题：发送一条消息需要多少比特？
+
+答案最终取决于消息的可预测程度，而度量它的量，熵，是概率分布的一个性质。本章
+从它出发构建三个相关的量。分布的\emph{熵}度量它有多不确定。\emph{交叉熵}度量用
+另一个分布的模型来描述来自某个分布的数据的代价。而 \emph{KL 散度}度量两个分布
+相距多远。它们共同为本书中几乎每一个损失函数提供了第二种、独立的解读。
+
+\section{熵}
+\label{sec:ch07-entropy}
+
+\subsection{意外程度}
+\label{sec:ch07-surprise}
+
+有些消息告诉你的事情比别的消息多。如果一份沙漠地区的天气预报说``明天不下雨''，
+你几乎什么都没学到；你早就料到了。如果它说``明天下雪''，你就学到了很多东西。
+一个事件越不可能，它发生时就越\emph{令人意外}，它的发生所携带的信息就越多。
+信息论首先把这个直觉变成一个数。
+
+我们想要一个函数 $s(p)$，给概率为 $p$ 的事件赋一个意外程度。三条要求把它钉死。
+\begin{itemize}
+  \item \emph{越罕见越意外。}$s(p)$ 应随 $p$ 增大而减小。
+  \item \emph{确定事件毫不意外。}概率为 $1$ 的事件不告诉我们任何东西，所以
+    $s(1) = 0$。
+  \item \emph{独立的意外相加。}若两个概率分别为 $p$ 与 $q$ 的独立事件都发生，
+    这对事件的概率是 $pq$（\Cref{sec:ch05-independence}）。同时得知两者应和先得知
+    一个再得知另一个一样有信息量，所以 $s(pq) = s(p) + s(q)$。
+\end{itemize}
+最后一条要求的是一个把乘积变成和的函数，而这正是对数所做的。在基底的选取之内，
+满足全部三条的唯一函数是 $s(p) = -\log p$。负号使它为正，因为对 $p \le 1$ 有
+$\log p \le 0$。
+
+\begin{definition}[意外程度]
+  \label{def:surprise}
+  概率为 $p(x) > 0$ 的结果 $x$ 的\emph{意外程度}，即\emph{信息量}，是
+  \[
+    s(x) = -\log p(x) = \log \frac{1}{p(x)} .
+  \]
+  用 $\log_2$ 时它以\emph{比特}计量；用自然对数时它以\emph{纳特}（nat）计量。
+\end{definition}
+
+基底只决定单位，正如米与英尺之于长度：$\log_2 p = \log p / \log 2$，所以一个
+纳特是 $1/\log 2 \approx 1.44$ 比特。比特更易想象。一枚公平硬币正面朝上的概率为
+$\tfrac12$，意外程度为 $-\log_2 \tfrac12 = 1$ 比特，即一个``是或否''答案所含的
+信息。概率为 $\tfrac18$ 的结果意外程度为 $3$ 比特：它从八个等可能的情形中挑出
+一个，正如三个``是或否''答案所做的那样。概率每减半一次就加一个比特，而概率为
+$0.01$ 的事件携带 $\log_2 100 \approx 6.64$ 比特。机器学习代码使用自然对数，本书
+除非另作说明也是如此；当计数解释有帮助时我们再切换到比特。
+
+负对数概率并不新鲜。它正是每个数据点对 \Cref{sec:ch06-mle-flow} 中负对数似然所
+贡献的那一项。因此，最小化负对数似然就意味着让训练数据对模型尽可能不意外，
+\Cref{sec:ch07-entropy-ai} 以及本章其余部分会发展这一解读。
+
+\subsection{熵：平均意外程度}
+\label{sec:ch07-entropy-def}
+
+单个结果有一个意外程度。随机变量有许多可能结果，各有各的意外程度，而自然的概括
+就是按每个结果出现频率加权的平均值。
+
+\begin{definition}[熵]
+  \label{def:entropy}
+  PMF 为 $p$ 的离散随机变量 $X$ 的\emph{熵}是它的期望意外程度，
+  \[
+    H(X) = \E\bigl[-\log p(X)\bigr] = -\sum_{x} p(x) \log p(x) .
+  \]
+  当 $p(x) = 0$ 的项取为 $0$。当事关分布而非随机变量时，我们也写作 $H(p)$，或对
+  概率向量 $\vect{p}$ 写作 $H(\vect{p})$。
+\end{definition}
+
+对零概率的约定是自然的。从不发生的结果对平均毫无贡献，而且确实当 $p \to 0$ 时
+$p \log p \to 0$：意外程度 $-\log p$ 无界增长，但它的权重 $p$ 收缩得更快。熵只
+依赖于概率，而非值 $x$ 本身；给结果重新贴标签不会改变它。
+
+\begin{example}[硬币与骰子]
+  \label{ex:ch07-coins}
+  一枚公平硬币的熵为
+  \[
+    H = -\tfrac12 \log_2 \tfrac12 - \tfrac12 \log_2 \tfrac12 = 1 \text{ 比特}.
+  \]
+  一枚正面概率为 $0.9$ 的硬币更好预测。正面携带 $-\log_2 0.9 \approx 0.15$ 比特，
+  反面携带 $-\log_2 0.1 \approx 3.32$ 比特，但反面罕见，所以平均为
+  \[
+    H = 0.9 \times 0.15 + 0.1 \times 3.32 \approx 0.47 \text{ 比特}.
+  \]
+  一枚总是正面朝上的硬币有 $H = -1 \cdot \log_2 1 = 0$：抛它没什么可学的。一颗
+  公平的六面骰子有六个意外程度各为 $\log_2 6$ 的结果，所以 $H = \log_2 6 \approx
+  2.58$ 比特，比硬币多，因为它落地的方式更多。
+\end{example}
+
+对于参数为 $\theta$ 的伯努利变量，熵就是\emph{二元熵函数}
+\[
+  H(\theta) = -\theta \log \theta - (1 - \theta) \log (1 - \theta),
+\]
+绘制于 \Cref{fig:ch07-entropy} 的右边。它在两端（结果确定处）为 $0$，离开两端后
+陡升，在 $\theta = \tfrac12$（硬币最难预测处）达到峰值。曲线在顶部附近平坦：一枚
+$\theta = 0.7$ 的硬币仍有 $0.88$ 比特的熵。它在两端附近很陡，所以从 $\theta =
+0.99$ 到 $0.9$ 把熵放大了约六倍，从 $0.08$ 到 $0.47$ 比特。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      name=surp, width=0.48\textwidth, height=0.36\textwidth,
+      xmin=0, xmax=1, ymin=0, ymax=7,
+      xtick={0, 0.125, 0.25, 0.5, 1},
+      xticklabels={$0$, , $\tfrac14$, $\tfrac12$, $1$},
+      ytick={0, 1, 2, 3, 6},
+      xlabel={$p$}, ylabel={$-\log_2 p$（比特）},
+      axis lines*=left, title={\small 意外程度},
+    ]
+      \addplot[very thick, blue!60!black, domain=0.008:1, samples=200]
+        {-ln(x)/ln(2)};
+      \addplot[only marks, mark=*, mark size=1.6pt, blue!60!black]
+        coordinates {(0.5,1) (0.25,2) (0.125,3)};
+    \end{axis}
+    \begin{axis}[
+      at={(surp.east)}, anchor=west, xshift=0.07\textwidth,
+      width=0.48\textwidth, height=0.36\textwidth,
+      xmin=0, xmax=1, ymin=0, ymax=1.1,
+      xtick={0, 0.5, 0.9, 1}, ytick={0, 0.47, 1},
+      xlabel={$\theta$}, ylabel={$H(\theta)$（比特）},
+      axis lines*=left, title={\small 二元熵},
+    ]
+      \addplot[very thick, blue!60!black, domain=0.0005:0.9995, samples=200]
+        {-(x*ln(x) + (1-x)*ln(1-x))/ln(2)};
+      \addplot[dashed, accent] coordinates {(0.9,0) (0.9,0.469)};
+      \fill[accent] (axis cs:0.9,0.469) circle (2pt);
+      \fill[accent] (axis cs:0.5,1) circle (2pt);
+    \end{axis}
+  \end{tikzpicture}
+  \caption{左：概率为 $p$ 的结果的意外程度。$p$ 每减半一次就加一个比特（$p =
+    \tfrac12, \tfrac14, \tfrac18$ 处的点），并随 $p \to 0$ 无界增长。右：正面概率
+    为 $\theta$ 的硬币的熵。公平硬币时最大，为 $1$ 比特；$\theta = 0.9$（红色）时
+    为 $0.47$ 比特。}
+  \label{fig:ch07-entropy}
+\end{figure}
+
+\subsection{熵作为描述的长度}
+\label{sec:ch07-coding}
+
+香农对熵的解释是``是或否''问题的个数，等价地，是消息中的比特数。一座偏远山上的
+气象站每天通过昂贵的卫星链路报告一次，报告四种天气之一：
+\begin{center}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    天气 & 晴 & 多云 & 雨 & 雪 \\
+    \midrule
+    概率 & $\tfrac12$ & $\tfrac14$ & $\tfrac18$ & $\tfrac18$ \\
+    编码 & \texttt{0} & \texttt{10} & \texttt{110} & \texttt{111} \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+显而易见的编码每次报告用两比特，\texttt{00}、\texttt{01}、\texttt{10}、
+\texttt{11}，每种天气一个。最后一行中的编码做得更好：给常见天气短码字，给罕见
+天气长码字。没有哪个码字是另一个的开头，所以像 \texttt{0110010} 这样的一串报告
+可以不用分隔符就拆开：\texttt{0}、\texttt{110}、\texttt{0}、\texttt{10}，即晴、
+雨、晴、多云。平均长度为
+\[
+  \tfrac12 \cdot 1 + \tfrac14 \cdot 2 + \tfrac18 \cdot 3 + \tfrac18 \cdot 3
+  = 1.75 \text{ 比特},
+\]
+节省了 $12.5\%$。每个码字都是一局二十问游戏的答案序列：``是晴天吗？''若不是，
+``是多云吗？''若不是，``是下雨吗？''
+
+现在计算天气的熵。意外程度分别是 $1$、$2$、$3$ 和 $3$ 比特，恰好是码字长度，所以
+\[
+  H = \tfrac12 \cdot 1 + \tfrac14 \cdot 2 + \tfrac18 \cdot 3 + \tfrac18
+  \cdot 3 = 1.75 \text{ 比特}.
+\]
+这不是巧合。香农的\emph{信源编码定理}说：这类编码平均每次报告用不了少于 $H(X)$
+比特，而且对每个分布都存在用接近 $H(X)$ 比特的编码。理想的做法是在结果 $x$ 上花
+$-\log_2 p(x)$ 比特：罕见的结果花得多，常见的花得少。当这些长度是整数时（如此处），
+理想被精确达到；否则，一次编码一长串报告，就能让每次报告的比特数任意接近 $H$。
+所以熵就是 $X$ 的最短可能描述的长度：为说明哪个结果发生了而\emph{必须}发送的比特
+数。一个可预测的信源需要很少比特，一个不可预测的则需要很多，而 $K$ 个结果中的
+均匀选择需要 $\log_2 K$。
+
+这一视角也解释了交叉熵中的``交叉''二字，那是下一节的主题。为错误概率构建的编码
+——例如在夏天设计、冬天使用的编码——会花比必要更多的比特，交叉熵就是多了多少。
+
+\subsection{熵的性质}
+\label{sec:ch07-entropy-props}
+
+这些例子表明熵位于两个极端之间：结果确定时为 $0$，$K$ 个结果都等可能时为
+$\log K$。证明基于一个不等式，
+\begin{equation}
+  \log t \le t - 1 \quad \text{对一切 } t > 0,
+  \text{ 仅当 } t = 1 \text{ 时取等号} .
+  \label{eq:ch07-log-ineq}
+\end{equation}
+右边是 $\log t$ 在 $t = 1$ 处的切线（\Cref{sec:ch02-linear-approx}），而凹函数位于
+其切线之下（\Cref{fig:ch01-concave}）。
+
+\begin{proposition}[熵的取值范围]
+  \label{prop:ch07-entropy-range}
+  设 $X$ 至多取 $K$ 个值。那么
+  \[
+    0 \le H(X) \le \log K .
+  \]
+  当且仅当一个结果的概率为 $1$ 时 $H(X) = 0$，当且仅当所有 $K$ 个结果的概率都是
+  $1/K$ 时 $H(X) = \log K$。
+\end{proposition}
+
+\begin{proof}
+  每一项 $-p(x) \log p(x)$ 至少为 $0$，因为 $0 \le p(x) \le 1$ 使 $\log p(x) \le
+  0$。一项为 $0$ 当且仅当 $p(x)$ 为 $0$ 或 $1$，所以和为 $0$ 当且仅当每个概率都
+  是 $0$ 或 $1$，即某个结果确定。
+
+  对于上界，对满足 $p(x) > 0$ 的结果求和，并取 $t = 1/(K p(x))$ 应用
+  \cref{eq:ch07-log-ineq}：
+  \[
+    H(X) - \log K = \sum_x p(x) \log \frac{1}{K p(x)}
+    \le \sum_x p(x) \Bigl( \frac{1}{K p(x)} - 1 \Bigr)
+    = \sum_x \frac{1}{K} - 1 \le 0 .
+  \]
+  第一步利用 $\sum_x p(x) = 1$ 把 $\log K$ 写成 $\sum_x p(x) \log K$。最后一个和至多
+  有 $K$ 项，所以至多为 $1$。取等号要求 $t = 1$，即对每个结果都有 $p(x) = 1/K$。
+\end{proof}
+
+熵在均匀分布时最大，所以均匀分布是 $K$ 个结果上``最不确定''或``信息量最小''的
+分布。任何使某些结果比其他更可能的知识都会降低熵。这就是\emph{最大熵原理}的基础：
+当我们必须选择一个分布、且对它只知几个事实时，在那些与事实一致的分布中选熵最大的
+那个，因为其他任何选择都假定了我们不知道的东西。
+
+还有两条性质被不断使用。
+
+\paragraph{熵是凹的。}
+作为 \Cref{sec:ch01-ai-functions} 中概率单纯形 $\Delta_K$ 上的函数来看，
+$H(\vect{p}) = \sum_k \phi(p_k)$，其中 $\phi(p) = -p \log p$。由于 $\phi''(p) =
+-1/p < 0$，每一项都凹，而凹函数之和凹（\Cref{def:concave}）。用话说，混合两个
+分布产生的熵绝不小于它们熵的平均。随机选两枚硬币之一——一枚公平的（熵 $1$ 比特）
+和一枚双面的（熵 $0$）——然后抛它。它正面朝上的概率为 $\tfrac34$，所以其熵为
+$H(\tfrac34) \approx 0.81$ 比特，大于平均 $0.5$：不知道选了哪枚硬币本身就增加了
+不确定性。凹性也使最大熵问题变得容易，因为最大化凹函数就是最小化凸函数，而每个
+局部最优都是全局的（\Cref{thm:ch01-local-global}）。
+
+\paragraph{独立变量的熵相加。}
+两个随机变量的\emph{联合熵}是这对变量的熵，$H(X, Y) = -\sum_{x, y} p(x, y) \log
+p(x, y)$。若 $X$ 与 $Y$ 独立，则 $p(x, y) = p(x)\,p(y)$，对数拆成 $\log p(x) +
+\log p(y)$，于是
+\[
+  H(X, Y) = H(X) + H(Y) .
+\]
+这就是 \Cref{sec:ch07-surprise} 中意外程度的可加性，现在取了平均。抛一枚公平硬币
+再掷一颗公平骰子，得到 $12$ 个等可能对之一，熵为 $\log_2 12 \approx 3.58$ 比特，
+即硬币的 $1$ 比特加骰子的 $2.58$ 比特。对 $N$ 次 i.i.d.\ 抽取，熵是单次抽取的
+$N$ 倍。当 $X$ 与 $Y$ 相关时，知道其中一个会告诉我们另一个的一些信息，$H(X, Y)$
+就小于两者之和；这个差额，称为\emph{互信息}，度量它们共享了多少。
+
+\subsection{连续变量：微分熵}
+\label{sec:ch07-differential}
+
+对于密度为 $f$ 的连续随机变量，把求和换成积分就得到\emph{微分熵}
+\[
+  h(X) = -\int_{-\infty}^{\infty} f(x) \log f(x)\, dx .
+\]
+它在大多数方面表现得像熵，但不是一个比特计数。$[a, b]$ 上的均匀变量在那里有密度
+$1/(b - a)$，所以
+\[
+  h(X) = -\int_a^b \frac{1}{b - a} \log \frac{1}{b - a}\, dx = \log(b - a) .
+\]
+更宽的区间有更大的熵，正如预期，但区间 $[0, \tfrac12]$ 有 $h = \log \tfrac12 < 0$。
+负的熵不可能是问题的个数。原因是精确确定一个实数需要无穷多比特；微分熵丢掉了这个
+无穷部分，只保留依赖于分布的那部分。它还依赖于单位：用毫米而非米度量同一物理量，
+会把密度拉伸 $1000$ 倍，给 $h$ 加上 $\log 1000$。微分熵之差，以及本章后面的 KL
+散度，都没有这些问题。
+
+\begin{example}[高斯]
+  \label{ex:ch07-gaussian-entropy}
+  对 $X \sim \mathcal{N}(\mu, \sigma^2)$，对数密度为 $-\tfrac12 \log(2\pi\sigma^2)
+  - (x - \mu)^2/(2\sigma^2)$，所以
+  \[
+    h(X) = \E\bigl[-\log f(X)\bigr]
+    = \tfrac12 \log(2\pi\sigma^2) + \frac{\E[(X - \mu)^2]}{2\sigma^2}
+    = \tfrac12 \log(2\pi\sigma^2) + \tfrac12
+    = \tfrac12 \log(2\pi e \sigma^2) .
+  \]
+  均值不出现：平移一个分布不改变它的不确定性。标准高斯有 $h \approx 1.42$ 纳特，
+  把 $\sigma$ 加倍则加 $\log 2$，恰好一比特。对 $\R^d$ 中的多元高斯
+  $\mathcal{N}(\vect{\mu}, \Sigma)$，同样的计算给出
+  \[
+    h = \tfrac12 \log \det(2\pi e\, \Sigma) ,
+  \]
+  其中 \Cref{sec:ch03-det} 的行列式度量可能点云团的体积。
+\end{example}
+
+高斯在这里有特殊地位。在所有给定方差 $\sigma^2$ 的 $\R$ 上的密度中，高斯
+$\mathcal{N}(\mu, \sigma^2)$ 有最大的微分熵。由最大熵原理，若我们对一个噪声源只知
+其方差，高斯就是不额外假设任何东西的那个假设。这是除了中心极限定理之外，
+\Cref{sec:ch06-mle-ml} 的回归模型默认高斯噪声的又一理由。在无其他约束的 $[a, b]$
+区间上，最大熵密度是均匀的，与 \Cref{prop:ch07-entropy-range} 相呼应。
+
+\subsection{人工智能中的熵}
+\label{sec:ch07-entropy-ai}
+
+分类器的输出是一个分类分布，它的熵度量分类器有多不确信。以四类为例，比较
+\[
+  \hat{\vect{p}} = (0.97, 0.01, 0.01, 0.01),
+  \qquad H \approx 0.24 \text{ 比特},
+  \qquad\qquad
+  \hat{\vect{p}} = (0.4, 0.3, 0.2, 0.1),
+  \qquad H \approx 1.85 \text{ 比特}.
+\]
+第一个预测自信，第二个接近最大值 $\log_2 4 = 2$ 比特，是一耸肩。与仅看最高概率
+不同，熵把其余质量的分布方式也算了进去。熵高的预测值得再瞧一眼：可以把它们转给
+人，或在\emph{主动学习}中优先送去标注，因为模型预期从它们身上学得最多。
+
+\Cref{fig:ch01-softmax} 中的温度是一个熵旋钮。对 logits $\vect{z} = (2, 1, 0.5,
+-1)$，softmax 的熵在 $T = 0.5$ 时为 $0.78$ 比特，$T = 1$ 时为 $1.46$ 比特，$T = 5$
+时为 $1.97$ 比特，接近最大值 $2$。降低语言模型的温度使每个下一个 token 分布熵更低、
+文本更可预测；升高则相反。
+
+\begin{aibox}
+  只要模型需要度量、奖励或限制不确定性，熵就会出现。
+  \begin{itemize}
+    \item \emph{决策树}选择每个切分以降低标签的熵。十封邮件、其中五封是垃圾邮件，
+      标签熵为 $1$ 比特。若某个切分把四封垃圾和一封非垃圾分到左，把一封垃圾和四封
+      非垃圾分到右，两边各有熵 $H(0.8) \approx 0.72$ 比特，所以这个切分有
+      \emph{信息增益} $1 - 0.72 = 0.28$ 比特。
+    \item \emph{强化学习}常给策略的目标加一个熵奖励项，防止其动作分布过早坍缩到
+      单一动作，从而保持探索。像软演员-评论家（soft
+      actor-critic）~\cite{haarnoja2018sac} 这样的最大熵方法把这一点构建进目标。
+    \item \emph{困惑度}，语言模型的标准得分，是 $e$ 的每 token 平均负对数概率次方
+      （\Cref{sec:ch06-mle-ml}）。对一个预测与数据匹配的模型，这就是 $e^{H}$，即
+      \emph{有效选择数}：$K$ 个 token 上的均匀分布困惑度恰好为 $K$，而困惑度 $20$
+      意味着模型平均而言像在 $20$ 个 token 中公平选择一样不确定。下一节为不匹配
+      数据的模型把这一点精确化。
+  \end{itemize}
+\end{aibox}
+
+\subsection{代码实践：计算熵}
+\label{sec:ch07-entropy-code}
+
+这个定义可以直接翻译成 NumPy~\cite{harris2020numpy}。对 \Cref{sec:ch07-coding}
+中的气象站：
+
+\begin{lstlisting}
+import numpy as np
+
+p = np.array([0.5, 0.25, 0.125, 0.125])
+-np.sum(p * np.log2(p))           # 1.75 比特
+-np.sum(p * np.log(p))            # 1.213 纳特
+\end{lstlisting}
+
+一旦某个概率为零，直接公式就崩溃，因为 \texttt{np.log(0)} 是 $-\infty$，而
+$0 \times (-\infty)$ 是 \texttt{nan}。SciPy~\cite{virtanen2020scipy} 提供了应用
+约定 $0 \log 0 = 0$ 的版本：
+
+\begin{lstlisting}
+from scipy import special, stats
+
+q = np.array([0.7, 0.3, 0.0])
+-np.sum(q * np.log(q))            # nan，并伴随一个警告
+special.entr(q).sum()             # 0.611：entr(x) = -x log x，entr(0) = 0
+stats.entropy(q)                  # 0.611 纳特
+stats.entropy(p, base=2)          # 1.75 比特
+stats.entropy([5, 3, 2], base=2)  # 1.485：计数会先被归一化
+\end{lstlisting}
+
+\begin{warning}
+  \texttt{stats.entropy} 会静默地把其输入除以总和，所以一个和不为 $1$ 的向量给出
+  一个数而非报错。给定第二个参数时，\texttt{stats.entropy(p, q)} 计算的是本章后面
+  的 KL 散度，而不是熵。在 PyTorch 中，\texttt{torch.distributions.Categorical(
+  probs=p).entropy()} 以纳特计算熵。
+\end{warning}
+
+归一化使得从样本估计分布的熵很容易：统计每个结果出现多少次，再取计数的熵。数据
+充足时估计接近真值。数据少时它平均偏低，因为一个小样本看起来比它所来自的分布
+变化更少：
+
+\begin{lstlisting}
+rng = np.random.default_rng(0)
+x = rng.choice(4, size=10_000, p=p)
+counts = np.bincount(x, minlength=4)          # [4990 2505 1300 1205]
+stats.entropy(counts, base=2)                 # 1.751，真值 1.75
+
+estimates = [stats.entropy(np.bincount(rng.choice(4, size=20, p=p),
+                                       minlength=4), base=2)
+             for _ in range(1000)]
+np.mean(estimates)                            # 1.630：有偏低偏差
+\end{lstlisting}
+
+\Cref{sec:ch07-entropy-ai} 中的温度旋钮只需一个循环，用 SciPy 的 softmax：
+
+\begin{lstlisting}
+logits = np.array([2.0, 1.0, 0.5, -1.0])
+for T in [0.1, 0.5, 1.0, 5.0, 100.0]:
+    print(T, stats.entropy(special.softmax(logits / T), base=2))
+# 0.1  0.0007   几乎独热
+# 0.5  0.776
+# 1.0  1.463
+# 5.0  1.968
+# 100  2.000    几乎均匀：log2(4) = 2
+\end{lstlisting}
+
+最后，\texttt{scipy.stats} 中的每个连续分布都有一个 \texttt{entropy} 方法，以纳特
+返回其微分熵，这印证了 \Cref{ex:ch07-gaussian-entropy} 以及窄均匀分布的负熵：
+
+\begin{lstlisting}
+stats.norm(scale=1.0).entropy()       # 1.419 = 0.5 * log(2 pi e)
+stats.norm(scale=2.0).entropy()       # 2.112：多了 log(2) = 0.693
+stats.uniform(scale=0.5).entropy()    # -0.693 = log(1/2)
+\end{lstlisting}
+
+\section{交叉熵}
+\label{sec:ch07-cross-entropy}
+
+\subsection{用错误的分布编码}
+\label{sec:ch07-ce-idea}
+
+\Cref{sec:ch07-coding} 中的气象站是在夏天设计的，那时天气为晴、多云、雨、雪的
+概率分别是 $\tfrac12$、$\tfrac14$、$\tfrac18$、$\tfrac18$，其编码给晴最短码字。
+冬天来了，概率变成 $\tfrac18$、$\tfrac14$、$\tfrac18$、$\tfrac12$：雪成了最常见的
+报告。没人更新编码，所以雪仍花三比特，晴花一比特：
+\begin{center}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    天气 & 晴 & 多云 & 雨 & 雪 \\
+    \midrule
+    夏天概率 & $\tfrac12$ & $\tfrac14$ & $\tfrac18$ & $\tfrac18$ \\
+    冬天概率 & $\tfrac18$ & $\tfrac14$ & $\tfrac18$ & $\tfrac12$ \\
+    编码（为夏天构建） & \texttt{0} & \texttt{10} & \texttt{110}
+      & \texttt{111} \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+现在一次冬天报告的平均长度是
+\[
+  \tfrac18 \cdot 1 + \tfrac14 \cdot 2 + \tfrac18 \cdot 3 + \tfrac12 \cdot 3
+  = 2.5 \text{ 比特},
+\]
+比朴素的每份两比特编码还差。冬天的天气不比夏天更不确定，因为它的概率是同样的几个
+数、只是顺序不同，其熵仍是 $1.75$ 比特。为冬天构建的编码只需这么多。每次报告多出
+的 $0.75$ 比特，就是使用为错误分布设计的编码所付出的代价。
+
+一般而言，为分布 $q$ 构建的编码在结果 $x$ 上花 $-\log q(x)$ 比特，即 $q$ 赋予 $x$
+的意外程度。当结果实际来自 $p$ 时，平均代价就是在 $p$ 下平均的 $q$ 的意外程度。这
+就是交叉熵。
+
+\subsection{定义与性质}
+\label{sec:ch07-ce-def}
+
+\begin{definition}[交叉熵]
+  \label{def:cross-entropy}
+  分布 $q$ 相对于分布 $p$（在同一组离散结果上）的\emph{交叉熵}是
+  \[
+    H(p, q) = \E_{X \sim p}\bigl[-\log q(X)\bigr]
+    = -\sum_x p(x) \log q(x) .
+  \]
+  当 $p(x) = 0$ 的项取为 $0$。若对某个满足 $p(x) > 0$ 的 $x$ 有 $q(x) = 0$，则
+  $H(p, q) = \infty$。
+\end{definition}
+
+两个参数扮演不同的角色。第一个，$p$，是真相：它决定每个结果出现的频率，从而决定
+意外程度如何被加权。第二个，$q$，是模型：它决定每个结果有多意外。$\E_{X \sim p}$
+中的下标把这一点写明；它表示 $X$ 从 $p$ 中抽取。当两者相同时，交叉熵就是熵，
+$H(p, p) = H(p)$。气象站表明用错误的 $q$ 会付出额外代价，而这普遍成立。
+
+\begin{proposition}[吉布斯不等式]
+  \label{prop:ch07-gibbs}
+  对同一组结果上的任意分布 $p$ 与 $q$，
+  \[
+    H(p, q) \ge H(p),
+  \]
+  当且仅当 $q = p$ 时取等号。
+\end{proposition}
+
+\begin{proof}
+  若 $H(p, q) = \infty$ 则无需证明，所以假设在 $p(x) > 0$ 处都有 $q(x) > 0$。对
+  这些结果求和，并取 $t = q(x)/p(x)$ 应用 \cref{eq:ch07-log-ineq}：
+  \[
+    H(p) - H(p, q) = \sum_x p(x) \log \frac{q(x)}{p(x)}
+    \le \sum_x p(x) \Bigl( \frac{q(x)}{p(x)} - 1 \Bigr)
+    = \sum_x q(x) - 1 \le 0 .
+  \]
+  最后一个和只遍历部分结果，所以至多为 $1$。中间一步取等号要求对每个 $p(x) > 0$
+  的结果都有 $q(x)/p(x) = 1$，于是 $q$ 没有概率留给其余结果。
+\end{proof}
+
+\Cref{prop:ch07-entropy-range} 是 $q$ 均匀时的特例：对每个 $p$ 都有 $H(p, q) =
+\log K$，所以 $\log K \ge H(p)$。用话说，对来自 $p$ 的数据的最佳描述是为 $p$ 本身
+构建的描述，而熵 $H(p)$ 是任何模型都下不去的下限。超出部分 $H(p, q) - H(p)$，即
+气象站的那 $0.75$ 比特，是下一节的主题。
+
+交叉熵不对称：一般而言 $H(p, q) \ne H(q, p)$。用夏天分布 $p_{\text{s}} = (\tfrac12,
+\tfrac14, \tfrac18, \tfrac18)$ 和四个结果上的均匀分布 $u$，
+\[
+  H(u, p_{\text{s}}) = \tfrac14 (1 + 2 + 3 + 3) = 2.25 \text{ 比特},
+  \qquad
+  H(p_{\text{s}}, u) = 2 \text{ 比特}.
+\]
+在均匀随机的天气上使用夏天编码花 $2.25$ 比特；在夏天天气上使用朴素两比特编码花
+$2$。当模型排除掉某些东西时，不对称性最强。若对某个确实出现的结果 $q(x) = 0$，
+交叉熵为无穷，因为模型被无限地惊讶了；反过来，给一个从不出现的结果概率，只花有限
+的代价。因此，用交叉熵训练的模型学会了绝不断言某事不可能。
+
+对于密度为 $p$ 与 $q$ 的连续分布，求和变成积分，$H(p, q) = -\int p(x) \log q(x)\,
+dx$，吉布斯不等式以微分熵 $h(p)$ 取代 $H(p)$ 成立。
+
+\subsection{交叉熵作为损失函数}
+\label{sec:ch07-ce-loss}
+
+现在我们可以解释 \Cref{sec:ch06-mle-ml} 中那个损失的名字了。分类器看到输入
+$\vect{x}$，输出 $K$ 类上的分布 $\vect{q} = \operatorname{softmax}(\vect{z})$。这个
+输入对应的真相是标签，写成独热向量 $\vect{y}$（\Cref{sec:ch05-categorical}）后，
+是一个把所有质量放在正确类别 $c$ 上的分布。预测相对于标签的交叉熵只有一个非零项：
+\[
+  H(\vect{y}, \vect{q}) = -\sum_{k=1}^{K} y_k \log q_k = -\log q_c .
+\]
+这就是模型对正确答案的意外程度，它恰好是分类模型下一个带标签样本的负对数似然。
+在整个数据集上取平均后，交叉熵损失与负对数似然是同一个数：
+\[
+  \frac{1}{N} \sum_{i=1}^{N} H(\vect{y}_i, \vect{q}_i)
+  = -\frac{1}{N} \sum_{i=1}^{N} \log q_{i, c_i}
+  = -\frac{1}{N}\, \ell(\vect{w}) .
+\]
+用最小化交叉熵来训练与用最大似然来训练是一回事。信息论把这个损失读作模型编码正确
+标签平均所需的纳特数；统计把它读作模型觉得这些标签有多不可能。
+
+对 \Cref{fig:ch01-softmax} 的 logits $\vect{z} = (2, 1, 0.5, -1)$，预测是 $\vect{q}
+\approx (0.61, 0.22, 0.14, 0.03)$。若正确类别是第一类，损失为 $-\log 0.61 \approx
+0.50$ 纳特；若是第二类，$-\log 0.22 \approx 1.50$；若是最后一类，$-\log 0.03
+\approx 3.50$。只有对正确类别预测恰好为 $1$ 时损失才为 $0$，且随该概率趋于 $0$ 而
+无界增长，如 \Cref{fig:ch07-ce-vs-se} 左边所示。
+
+对两类，$\vect{y} = (y, 1 - y)$、$\vect{q} = (\hat{p}, 1 - \hat{p})$，交叉熵为
+\[
+  H(\vect{y}, \vect{q}) = -y \log \hat{p} - (1 - y) \log (1 - \hat{p}),
+\]
+即逻辑回归的二分类交叉熵。\Cref{fig:ch07-entropy} 中的二元熵是 $\hat{p} = y$ 的特
+例。
+
+\paragraph{梯度。}
+损失通常由 logits 计算，它关于 logits 的梯度简单得惊人。把 softmax 展开，
+\[
+  -\log q_c = -\log \frac{e^{z_c}}{\sum_j e^{z_j}}
+  = -z_c + \log \sum_{j=1}^{K} e^{z_j} .
+\]
+$-z_c$ 关于 $z_k$ 的导数在 $k = c$ 时为 $-1$、否则为 $0$，即 $-y_k$。第二项的导数，
+由链式法则，是 $e^{z_k} / \sum_j e^{z_j} = q_k$。所以
+\begin{equation}
+  \frac{\partial}{\partial z_k} H(\vect{y}, \vect{q}) = q_k - y_k,
+  \qquad
+  \nabla_{\vect{z}} H(\vect{y}, \vect{q}) = \vect{q} - \vect{y} .
+  \label{eq:ch07-ce-grad}
+\end{equation}
+预测减目标：与 \Cref{sec:ch06-mle-ml} 中逻辑回归的梯度 $\hat{p} - y$ 形式相同。对
+上述 logits，若第一类正确，梯度为 $(0.61 - 1, 0.22, 0.14, 0.03) = (-0.39, 0.22,
+0.14, 0.03)$。梯度下降抬高正确的 logit、压低其余，各按其错误持有的概率成比例。
+第二项 $\log \sum_j e^{z_j}$ 称为 logits 的\emph{log-sum-exp}；它是凸的，所以损失在
+logits 上是凸的。
+
+\paragraph{为什么不用平方误差？}
+概率也是数，所以人们也可以靠最小化平方距离 $\|\vect{q} - \vect{y}\|^2$ 来训练分类
+器。交叉熵被偏爱有两个原因。第一个来自 \Cref{chap:ch06}：它是标签的正确模型的负
+对数似然，而平方误差假设高斯噪声，标签并不具备。第二个关乎梯度。取一个二分类器，
+$\hat{p} = \sigma(z)$，一个正例 $y = 1$，模型错得离谱，$z = -5$、$\hat{p} \approx
+0.007$。交叉熵关于 $z$ 的梯度为 $\hat{p} - 1 \approx -0.99$，朝正确方向猛推一下。
+平方误差 $(1 - \hat{p})^2$ 的梯度是 $-2(1 - \hat{p})\,\sigma'(z) = -2(1 - \hat{p})^2
+\hat{p} \approx -0.013$，弱了约 $75$ 倍，因为 sigmoid 在 $z = -5$ 处是平的，其导数
+$\sigma'(z)$ 乘在了所有东西上。平方误差恰恰从它错得最厉害的那些样本上学习得最慢。
+在交叉熵中，对数抵消了 sigmoid 的平坦，梯度在模型错得最厉害时最大
+（\Cref{fig:ch07-ce-vs-se}）。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      name=loss, width=0.48\textwidth, height=0.36\textwidth,
+      xmin=0, xmax=1, ymin=0, ymax=4.6,
+      xtick={0, 0.5, 1}, ytick={0, 1, 2, 3, 4},
+      xlabel={$q_c$，正确类别的概率}, ylabel={损失},
+      axis lines*=left, title={\small 损失},
+      legend style={at={(0.98,0.95)}, anchor=north east, draw=none,
+        font=\footnotesize},
+      legend cell align=left,
+    ]
+      \addplot[very thick, blue!60!black, domain=0.01:1, samples=200]
+        {-ln(x)};
+      \addplot[very thick, dashed, accent, domain=0:1, samples=50]
+        {(1-x)^2};
+      \legend{交叉熵, 平方误差}
+    \end{axis}
+    \begin{axis}[
+      at={(loss.east)}, anchor=west, xshift=0.07\textwidth,
+      width=0.48\textwidth, height=0.36\textwidth,
+      xmin=-6, xmax=6, ymin=0, ymax=1.05,
+      xtick={-6, -3, 0, 3, 6}, ytick={0, 0.5, 1},
+      xlabel={logit $z$（标签 $y = 1$）}, ylabel={梯度大小},
+      axis lines*=left, title={\small 梯度},
+    ]
+      \addplot[very thick, blue!60!black, domain=-6:6, samples=150]
+        {1/(1+exp(x))};
+      \addplot[very thick, dashed, accent, domain=-6:6, samples=150]
+        {2/(1+exp(-x))/(1+exp(x))^2};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{对应该为 $1$ 的预测，交叉熵（实线）与平方误差（虚线）。左：作为预测概率
+    的函数，交叉熵随预测趋近 $0$ 而无界增长，而平方误差永不超过 $1$。右：关于
+    sigmoid 输出之 logit 的梯度大小。交叉熵在错得最厉害的预测上推得最狠；平方误差
+    的梯度在这些预测上衰减殆尽。}
+  \label{fig:ch07-ce-vs-se}
+\end{figure}
+
+\subsection{软目标}
+\label{sec:ch07-soft-targets}
+
+定义中没有任何东西要求目标是独热的。任何分布 $\vect{p}$ 都可以是目标，损失
+$H(\vect{p}, \vect{q}) = -\sum_k p_k \log q_k$ 关于 logits 的梯度为 $\vect{q} -
+\vect{p}$，与 \cref{eq:ch07-ce-grad} 同样的计算。由吉布斯不等式，它在预测等于目标，
+即 $\vect{q} = \vect{p}$ 时最小，等于熵 $H(\vect{p})$ 而非 $0$。两种广泛使用的技术
+在软目标上训练。
+
+\paragraph{标签平滑。}
+用独热目标时，损失随 $q_c \to 1$ 而持续下降，这要求正确的 logit 跑到无穷。模型因
+越来越极端的自信而受奖，倾向于变得过度自信。\emph{标签平滑}~\cite{szegedy2016rethinking}
+把目标替换为独热标签与均匀分布的混合，
+\[
+  \vect{p} = (1 - \varepsilon)\, \vect{y} + \frac{\varepsilon}{K}\,\vect{1},
+\]
+其中 $\varepsilon$ 取较小的值，如 $0.1$。当 $K = 4$ 且第一类正确时，目标是 $(0.925,
+0.025, 0.025, 0.025)$。最佳预测现在是这个目标本身，logits 有限，最小损失是它的熵，
+$0.35$ 纳特。对上面的预测 $\vect{q} \approx (0.61, 0.22, 0.14, 0.03)$，平滑后的损失
+是 $0.63$ 纳特，对比硬标签的 $0.50$：平滑损失还会因为只给最后一类 $0.03$ 而扣分。
+
+\paragraph{知识蒸馏。}
+一个大型、准确的\emph{教师}模型可以用它的预测分布作为目标来训练一个小型\emph{学生}
+模型~\cite{hinton2015distilling}。一个说``猫 $0.7$、狗 $0.25$、车 $0.05$''的教师，
+比标签``猫''传达了更多：它说明这只猫有点像狗、一点也不像车。学生最小化交叉熵
+$H(\vect{p}_{\text{teacher}}, \vect{q}_{\text{student}})$，通常两个分布都用温度 $T >
+1$（\Cref{sec:ch07-entropy-ai}）软化，以凸显那些小概率，且通常与真实标签上的普通
+损失结合。
+
+\subsection{交叉熵与语言模型}
+\label{sec:ch07-ce-lm}
+
+语言模型是一个分类器，其类别是词表中的 token。在文本的每个位置，它根据之前的
+token 预测下一个 token 的分布 $\vect{q}_t$，其损失是与实际出现的下一个 token 之间的
+交叉熵，在 $n$ 个位置上取平均：
+\[
+  \mathcal{L} = -\frac{1}{n} \sum_{t=1}^{n} \log q_t(x_t) .
+\]
+这就是 \Cref{sec:ch06-mle-ml} 的最大似然目标，而交叉熵的解读又添了三样东西。
+
+\paragraph{一个基线。}
+一个一无所知、在 $V$ 个 token 的词表上预测均匀分布的模型，每个 token 的损失为
+$\log V$。对 GPT-2 的 $50{,}257$ 个 token 词表，这是 $\log 50{,}257 \approx 10.8$
+纳特。刚初始化的模型几乎均匀地预测，所以训练应从接近这个值处开始，而一个远高于它
+的起始损失暗示有 bug，例如初始化缩放不当。
+
+\paragraph{困惑度。}
+模型在一段文本上的困惑度是 $e^{\mathcal{L}}$，即交叉熵的指数。均匀模型的困惑度恰好
+为 $V$，而一般地，困惑度 $k$ 意味着模型平均而言像在 $k$ 个 token 中公平选择一样
+不确定。每 token $2.3$ 纳特的损失对应约 $10$ 的困惑度；把损失降到 $2.0$ 则把它降
+到约 $7.4$。由于尺度是指数的，损失的微小差异对应困惑度的巨大差异。困惑度只在用
+相同分词器的模型之间可比，因为用更长 token 的模型做更少、更难的预测；为跨分词器
+比较，论文报告\emph{每字节比特数}，即总损失（以比特计）除以文本字节长度。
+
+\paragraph{一个下限。}
+由吉布斯不等式，任何模型的损失至少是文本本身的熵——即使完美模型也残留的、下一个
+token 中的不确定性。``法国的首都是''只有一个可能的下一 token，但``我最喜欢的颜色
+是''有很多，再多训练也无法让后者可预测。因此语言模型的损失不会降到 $0$；它逼近
+这个下限，只有高出它的部分 $H(p, q) - H(p)$ 能被更好的模型消除。那部分就是下一节
+的 KL 散度。
+
+\begin{aibox}
+  交叉熵是深度学习中使用最广的损失。
+  \begin{itemize}
+    \item 图像分类器、语音识别器，以及语言模型的预训练和微调，全都最小化标签或下一
+      个 token 与模型 softmax 输出之间的交叉熵。
+    \item 由香农信源编码定理，一个每 token 交叉熵为 $\mathcal{L}$ 比特的模型可以变成
+      一个用约 $\mathcal{L}$ 比特每 token 存储文本的压缩器，所用技术称为算术编码。
+      降低语言模型的损失与更好地压缩文本是同一个目标，这正是语言建模有时被描述为
+      压缩的原因。
+    \item $\varepsilon = 0.1$ 的标签平滑是训练图像分类器的标准设置，也曾用于训练
+      最初的 transformer~\cite{vaswani2017attention}。
+  \end{itemize}
+\end{aibox}
+
+\subsection{代码实践：交叉熵损失}
+\label{sec:ch07-ce-code}
+
+定义是一行 NumPy。对气象站，除以 $\log 2$ 把纳特换成比特：
+
+\begin{lstlisting}
+import numpy as np
+from scipy import special
+
+def cross_entropy(p, q):
+    return -np.sum(p * np.log(q))
+
+summer = np.array([0.5, 0.25, 0.125, 0.125])
+winter = np.array([0.125, 0.25, 0.125, 0.5])
+cross_entropy(winter, summer) / np.log(2)   # 2.5 比特：错误的编码
+cross_entropy(winter, winter) / np.log(2)   # 1.75 比特：熵
+\end{lstlisting}
+
+分类器的损失应从 logits 而非概率计算。使用 $-\log q_c = \log\sum_j e^{z_j} - z_c$
+可以避免对已下溢为 $0$ 的概率取对数，而 SciPy 的 \texttt{logsumexp} 先减去最大的
+logit，正如 \Cref{sec:ch01-ai-functions} 的 softmax 那样：
+
+\begin{lstlisting}
+z = np.array([2.0, 1.0, 0.5, -1.0])
+-np.log(special.softmax(z)[0])          # 0.495
+special.logsumexp(z) - z[0]             # 0.495：相同
+
+z = np.array([0.0, -800.0])             # 正确类别：第二类
+-np.log(special.softmax(z)[1])          # inf：q 下溢为 0
+special.logsumexp(z) - z[1]             # 800.0：真实损失
+\end{lstlisting}
+
+对 $N$ 个样本的一批，logits 构成 $N \times K$ 矩阵，标签是类别下标向量。花式索引
+挑出每行正确的 logit：
+
+\begin{lstlisting}
+rng = np.random.default_rng(0)
+Z = rng.normal(size=(5, 4))             # logits：5 个样本，4 类
+y = np.array([0, 3, 1, 1, 2])           # 正确类别
+losses = special.logsumexp(Z, axis=1) - Z[np.arange(5), y]
+losses.mean()                           # 1.366
+\end{lstlisting}
+
+PyTorch~\cite{paszke2019pytorch} 提供同样的计算，内置标签平滑与软目标，其自动微分
+印证了 \cref{eq:ch07-ce-grad} 的梯度 $\vect{q} - \vect{y}$：
+
+\begin{lstlisting}
+import torch
+import torch.nn.functional as F
+
+Zt, yt = torch.tensor(Z, dtype=torch.float32), torch.tensor(y)
+F.cross_entropy(Zt, yt)                       # 1.366：与上面相同
+F.cross_entropy(Zt, yt, label_smoothing=0.1)  # 1.384
+
+z = torch.tensor([2.0, 1.0, 0.5, -1.0], requires_grad=True)
+loss = F.cross_entropy(z.unsqueeze(0), torch.tensor([0]))
+loss.backward()
+z.grad                  # [-0.391  0.224  0.136  0.030] = q - y
+\end{lstlisting}
+
+目标也可以是一个概率矩阵，每个样本一行，用于蒸馏或手工平滑。对两类，
+\texttt{F.binary\_cross\_entropy\_with\_logits} 取每个样本的单个 logit $z$，稳定地
+计算 $\sigma(z)$ 的二分类交叉熵。
+
+\begin{warning}
+  \texttt{F.cross\_entropy} 与 \texttt{nn.CrossEntropyLoss} 期望的是 \emph{logits}，
+  并自行应用 softmax。传入概率会应用两次，把预测压向均匀。代码仍能运行、损失仍会
+  下降，但它永远到不了 $0$：对 logits $(10, 0, 0, 0)$ 和正确第一类，损失为 $0.0001$，
+  但在 softmax 输出上却是 $0.74$，梯度也相应地被扭曲。
+\end{warning}
+
+\section{KL 散度}
+\label{sec:ch07-kl}
+
+\subsection{错误模型的额外代价}
+\label{sec:ch07-kl-def}
+
+吉布斯不等式说，用模型 $q$ 描述来自 $p$ 的数据花 $H(p, q)$，绝不少于 $p$ 自身的
+模型所需的 $H(p)$。熵 $H(p)$ 属于数据，任何模型都无法消除。超出部分属于模型：它是
+$q$ 比真相差多少。这个超出部分有个名字。
+
+\begin{definition}[KL 散度]
+  \label{def:kl}
+  分布 $q$ 相对于分布 $p$ 的\emph{Kullback--Leibler 散度}，即 \emph{KL 散度}，是
+  \[
+    D_{\mathrm{KL}}(p \,\|\, q) = H(p, q) - H(p)
+    = \sum_x p(x) \log \frac{p(x)}{q(x)}
+    = \E_{X \sim p}\Bigl[\log \frac{p(X)}{q(X)}\Bigr] ,
+  \]
+  当 $p(x) = 0$ 的项取为 $0$。若对某个满足 $p(x) > 0$ 的 $x$ 有 $q(x) = 0$，则它为
+  无穷。对密度，求和换成积分。
+\end{definition}
+
+中间的公式由合并两个和得出：$-\sum_x p(x) \log q(x) + \sum_x p(x) \log p(x) =
+\sum_x p(x) \log\bigl(p(x)/q(x)\bigr)$。每一项通过对数比 $\log(p/q)$ 比较真相给某
+结果的概率与模型给它的概率，并按该结果出现的频率加权这个比较。对
+\Cref{sec:ch07-ce-idea} 的气象站，
+\[
+  D_{\mathrm{KL}}(p_{\text{winter}} \,\|\, p_{\text{summer}})
+  = 2.5 - 1.75 = 0.75 \text{ 比特},
+\]
+即用夏天编码发送冬天报告的代价。重述的吉布斯不等式，就是 KL 散度的基本性质。
+
+\begin{proposition}[KL 散度非负]
+  \label{prop:ch07-kl-nonneg}
+  $D_{\mathrm{KL}}(p \,\|\, q) \ge 0$，当且仅当 $q = p$ 时取等号。
+\end{proposition}
+
+所以 KL 散度的行为像一个度量 $q$ 离 $p$ 多远的量：两者一致时为 $0$，不一致时为正。
+但它并非几何意义上的距离，体现在两个方面。
+
+\paragraph{它不对称。}
+真相与模型扮演不同的角色，互换它们会改变答案。取公平硬币 $p = (0.5, 0.5)$ 与偏置
+硬币 $q = (0.9, 0.1)$：
+\[
+  D_{\mathrm{KL}}(p \,\|\, q)
+  = 0.5 \log_2 \frac{0.5}{0.9} + 0.5 \log_2 \frac{0.5}{0.1}
+  \approx 0.74 \text{ 比特},
+  \qquad
+  D_{\mathrm{KL}}(q \,\|\, p) \approx 0.53 \text{ 比特}.
+\]
+把公平硬币建模成偏置的，比反过来更糟，因为偏置模型会被公平硬币产生的许多反面狠狠
+地惊讶到。双竖线 $\|$ 提醒两个参数不可互换；这是\emph{散度}，不是距离。在极端情形，
+一个排除了真相所允许之物的模型有无限散度，而反过来有限：对公平硬币与双面模型，
+$D_{\mathrm{KL}}(p \,\|\, q) = \infty$，但 $D_{\mathrm{KL}}(q \,\|\, p) = \log 2$。
+
+\paragraph{它不满足三角不等式。}
+对距离而言，直接从 $p$ 到 $r$ 绝不会比经过第三点 $q$ 更长。用正面概率为 $0.5$、
+$0.7$、$0.9$ 的硬币，从第一枚到第三枚的 KL 散度是 $0.74$ 比特，但从第一枚到第二枚
+加从第二枚到第三枚只有 $0.35$ 比特。
+
+这两个缺陷在实践中都不太要紧。要紧的是：KL 散度恰在模型正确时为 $0$、否则为正，且
+如下一小节所示，它就是训练所最小化的东西。
+
+与微分熵（\Cref{sec:ch07-differential}）不同，密度之间的 KL 散度不依赖单位。改变
+$x$ 的单位会把两个密度拉伸同样的因子，在比值 $p/q$ 中抵消。它也永不为负，所以对
+连续分布它是意义干净的量，也是实践中使用的那个。
+
+\subsection{最小化 KL 散度就是最大似然}
+\label{sec:ch07-kl-mle}
+
+假设数据来自未知分布 $p_{\text{data}}$，我们拟合一个模型 $q_\theta$。理想目标是让
+模型尽可能接近真相，即最小化 $D_{\mathrm{KL}}(p_{\text{data}} \,\|\, q_\theta)$。
+把散度拆开，
+\[
+  D_{\mathrm{KL}}(p_{\text{data}} \,\|\, q_\theta)
+  = \underbrace{H(p_{\text{data}}, q_\theta)}_{\text{依赖 } \theta}
+  - \underbrace{H(p_{\text{data}})}_{\text{不依赖}} .
+\]
+数据的熵是一个固定的数，未知但不受 $\theta$ 影响，所以最小化 KL 散度与最小化交叉熵
+有相同的解。两者我们都无法精确计算，因为 $p_{\text{data}}$ 未知，但我们有它的样本
+$x_1, \dots, x_N$，而交叉熵是 $p_{\text{data}}$ 下的期望，可由样本平均估计：
+\[
+  H(p_{\text{data}}, q_\theta)
+  = \E_{X \sim p_{\text{data}}}\bigl[-\log q_\theta(X)\bigr]
+  \approx -\frac{1}{N} \sum_{i=1}^{N} \log q_\theta(x_i)
+  = -\frac{1}{N}\, \ell(\theta) .
+\]
+这就是 \Cref{chap:ch06} 的平均负对数似然。因此训练的三种描述重合：
+\[
+  \text{最大化似然}
+  \;\Longleftrightarrow\;
+  \text{最小化交叉熵}
+  \;\Longleftrightarrow\;
+  \text{最小化 } D_{\mathrm{KL}}(p_{\text{data}} \,\|\, q_\theta) .
+\]
+最后一个说明了最大似然瞄准的是什么：模型族中在 KL 散度意义上最接近真相的那个成员。
+它也解释了 \Cref{sec:ch07-ce-lm} 的下限。语言模型的训练损失是 $H(p_{\text{data}}) +
+D_{\mathrm{KL}}(p_{\text{data}} \,\|\, q_\theta)$；更好的模型缩小散度，而语言的熵是
+剩下的部分。
+
+\subsection{正向与反向 KL}
+\label{sec:ch07-kl-direction}
+
+由于 KL 散度不对称，把模型 $q$ 拟合到分布 $p$ 可以意味着两件不同的事，选择会改变
+答案。最小化\emph{正向} KL，$D_{\mathrm{KL}}(p \,\|\, q)$，是最大似然所做的。最小化
+\emph{反向} KL，$D_{\mathrm{KL}}(q \,\|\, p)$，是当 $p$ 可求值但不可采样时若干方法
+所做的，如下所述。当模型太简单、无法匹配真相时，差异最清晰。
+
+设 $p$ 是两个高斯、中心在 $-2$ 与 $2$、标准差 $0.6$ 的等权混合，把一个单高斯 $q$
+拟合到它。
+\begin{itemize}
+  \item \emph{正向 KL} 在 $p$ 上平均 $\log(p/q)$。凡 $p$ 大而 $q$ 小之处，比值巨大，
+    所以正向 KL 迫使 $q$ 在 $p$ 有概率的每一处都放上概率。最佳高斯匹配 $p$ 的均值与
+    方差：它是 $\mathcal{N}(0, 2.09^2)$，宽到覆盖两个峰，代价是把大量质量放在 $p$
+    几乎没有概率的中间。这种行为称为\emph{模式覆盖}（mode covering）。
+  \item \emph{反向 KL} 在 $q$ 上平均 $\log(q/p)$。现在惩罚落在 $q$ 大而 $p$ 小之处，
+    所以 $q$ 必须避开 $p$ 认为不可能的每个区域，且没有任何东西迫使它覆盖整个 $p$。
+    最佳高斯落在一个峰上，$\mathcal{N}(2.00, 0.60^2)$（或其在 $-2$ 的镜像），忽略另
+    一个。这是\emph{模式寻找}（mode seeking）。其散度约为 $0.69 \approx \log 2$ 纳特，
+    即错过一半 $p$ 的代价。
+\end{itemize}
+\Cref{fig:ch07-kl-direction} 展示了两种拟合。两者都没错；它们回答不同的问题。正向
+拟合不遗漏任何可能发生的事，但会从间隙中产生不可能的样本。反向拟合只产生逼真的
+样本，但从不产生左边的峰。
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.75\textwidth, height=0.36\textwidth,
+      xmin=-6, xmax=6, ymin=0, ymax=0.72,
+      xtick={-4, -2, 0, 2, 4}, ytick={0, 0.2, 0.4, 0.6},
+      xlabel={$x$}, ylabel={密度},
+      axis lines*=left,
+      legend style={at={(0.02,0.97)}, anchor=north west, draw=none,
+        font=\footnotesize},
+      legend cell align=left,
+    ]
+      \addplot[fill=gray!25, draw=gray!60, domain=-6:6, samples=200]
+        {0.5*exp(-(x+2)^2/0.72)/(0.6*sqrt(2*pi))
+         + 0.5*exp(-(x-2)^2/0.72)/(0.6*sqrt(2*pi))} \closedcycle;
+      \addplot[very thick, blue!60!black, domain=-6:6, samples=150]
+        {exp(-x^2/(2*4.36))/(2.088*sqrt(2*pi))};
+      \addplot[very thick, dashed, accent, domain=-6:6, samples=150]
+        {exp(-(x-2)^2/(2*0.366))/(0.605*sqrt(2*pi))};
+      \legend{$p$（两个峰）, {正向 KL 拟合，$\mathcal{N}(0, 2.09^2)$},
+        {反向 KL 拟合，$\mathcal{N}(2, 0.60^2)$}}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{把一个高斯拟合到有双峰的分布（灰色）。最小化 $D_{\mathrm{KL}}(p \,\|\,
+    q)$ 给出覆盖两个峰的宽高斯（实线）。最小化 $D_{\mathrm{KL}}(q \,\|\, p)$ 给出
+    落在单个峰上的窄高斯（虚线）。}
+  \label{fig:ch07-kl-direction}
+\end{figure}
+
+\subsection{高斯之间的 KL 散度}
+\label{sec:ch07-kl-gaussian}
+
+对两个高斯，KL 散度有闭式解，这正是它如此频繁地出现在由高斯构建的模型中的原因。
+设 $p = \mathcal{N}(\mu_1, \sigma_1^2)$、$q = \mathcal{N}(\mu_2, \sigma_2^2)$。由高斯
+对数密度，
+\[
+  \log \frac{p(x)}{q(x)}
+  = \log \frac{\sigma_2}{\sigma_1}
+  - \frac{(x - \mu_1)^2}{2\sigma_1^2} + \frac{(x - \mu_2)^2}{2\sigma_2^2} .
+\]
+在 $p$ 下，$(x - \mu_1)^2$ 的均值是 $\sigma_1^2$，$(x - \mu_2)^2$ 的均值是
+$\sigma_1^2 + (\mu_1 - \mu_2)^2$，即方差加均值偏移的平方。所以
+\begin{equation}
+  D_{\mathrm{KL}}(p \,\|\, q)
+  = \log \frac{\sigma_2}{\sigma_1}
+  + \frac{\sigma_1^2 + (\mu_1 - \mu_2)^2}{2\sigma_2^2} - \frac12 .
+  \label{eq:ch07-kl-gauss}
+\end{equation}
+方差相等时它化简为 $(\mu_1 - \mu_2)^2/(2\sigma^2)$，即以标准差为单位的两均值距离
+平方的一半：$D_{\mathrm{KL}}(\mathcal{N}(1, 1) \,\|\, \mathcal{N}(0, 1)) = \tfrac12$。
+均值相等时，它度量散布的失配，且不对称：$D_{\mathrm{KL}}(\mathcal{N}(0, 1) \,\|\,
+\mathcal{N}(0, 2^2)) \approx 0.32$，而 $D_{\mathrm{KL}}(\mathcal{N}(0, 2^2) \,\|\,
+\mathcal{N}(0, 1)) \approx 0.81$。太窄的模型比太宽的模型受罚更重，如上文的正向拟合。
+
+最常用的情形是拿高斯与标准高斯比。当 $\mu_2 = 0$、$\sigma_2 = 1$ 时，
+\cref{eq:ch07-kl-gauss} 变成
+\[
+  D_{\mathrm{KL}}\bigl(\mathcal{N}(\mu, \sigma^2) \,\|\, \mathcal{N}(0, 1)\bigr)
+  = \tfrac12 \bigl( \mu^2 + \sigma^2 - 1 - \log \sigma^2 \bigr) .
+\]
+它仅在 $\mu = 0$、$\sigma = 1$ 时为 $0$，并随均值离开 $0$ 或方差离开 $1$ 而增长。对
+$\mu = 0.5$、$\sigma = 0.8$，它是 $0.17$ 纳特。对协方差为对角阵的多元高斯，各坐标
+独立，散度就是此式在各坐标上的和。对一般协方差，
+\[
+  D_{\mathrm{KL}}\bigl(\mathcal{N}(\vect{\mu}_1, \Sigma_1) \,\|\,
+    \mathcal{N}(\vect{\mu}_2, \Sigma_2)\bigr)
+  = \tfrac12 \Bigl[ \operatorname{tr}(\Sigma_2^{-1}\Sigma_1)
+    + (\vect{\mu}_2 - \vect{\mu}_1)^\top \Sigma_2^{-1}
+      (\vect{\mu}_2 - \vect{\mu}_1)
+    - d + \log \frac{\det \Sigma_2}{\det \Sigma_1} \Bigr] ,
+\]
+$d = 1$ 时它化简为 \cref{eq:ch07-kl-gauss}。
+
+\subsection{人工智能中的 KL 散度}
+\label{sec:ch07-kl-ai}
+
+除了藏在每个交叉熵损失内部，KL 散度还显式地出现在任何要求模型贴近某个参考分布的
+地方。
+
+\paragraph{变分自编码器。}
+变分自编码器~\cite{kingma2014vae} 把每个输入 $\vect{x}$ 编码成隐空间上的一个高斯，
+有均值 $\vect{\mu}(\vect{x})$ 和每个坐标的方差 $\sigma_j^2(\vect{x})$，从中采样一个
+编码，再把编码解码回输入。它的损失有两项：一个重构误差，以及每个编码到标准高斯的
+KL 散度，用上一小节的闭式逐坐标计算。KL 项使编码贴近 $\mathcal{N}(\vect{0}, I)$，
+这样以后从标准高斯抽取的编码能解码成逼真的新输入。数学上，VAE 通过最小化一个反向
+KL 来拟合近似后验，因为真实后验可以（差一个常数地）求值但无法采样。
+
+\paragraph{带牵引绳的微调。}
+当一个语言模型用人类反馈强化学习~\cite{ouyang2022instructgpt} 微调时，策略 $\pi$
+被训练成从一个学到的奖励模型处获得高奖励 $r$，但一个惩罚使它与起步的参考模型
+$\pi_{\text{ref}}$ 保持接近：
+\[
+  \text{最大化}\quad
+  \E\bigl[r\bigr] - \beta\, D_{\mathrm{KL}}(\pi \,\|\, \pi_{\text{ref}}) .
+\]
+没有这个惩罚，策略会找到骗过奖励模型的输出，漂移到读起来不再自然的文本。强度
+$\beta$ 在奖励与保持接近之间权衡，正如 \Cref{sec:ch06-map-ml} 中 $\lambda$ 在拟合与
+先验之间权衡。
+
+\paragraph{蒸馏与软目标。}
+\Cref{sec:ch07-soft-targets} 的蒸馏损失常写作 $D_{\mathrm{KL}}(\vect{p}_{\text{teacher}}
+\,\|\, \vect{q}_{\text{student}})$。它与交叉熵只差教师的熵，而后者不依赖于学生，所以
+两者给出相同的梯度。KL 形式的好处是当学生与教师完全一致时为 $0$。
+
+\paragraph{互信息。}
+\Cref{sec:ch07-entropy-props} 把 $X$ 与 $Y$ 之间的互信息描述为差额 $H(X) + H(Y) -
+H(X, Y)$。它也是一个 KL 散度，
+\[
+  I(X; Y) = D_{\mathrm{KL}}\bigl(p(x, y) \,\|\, p(x)\,p(y)\bigr),
+\]
+即联合分布与（$X$、$Y$ 独立时才会成立的）那个分布之间的距离。由
+\Cref{prop:ch07-kl-nonneg} 它永不为负，且当且仅当 $X$ 与 $Y$ 独立时为 $0$。对比学习
+方法——训练图像与文本编码器识别匹配对——可以读作最大化两个视图之间互信息的一个界。
+
+\begin{aibox}
+  当你在论文里遇到一个 KL 项时，问两个问题。哪个分布在前？正向 KL（数据在前）覆盖
+  数据覆盖的一切；反向 KL（模型在前）挑一个模式并待在里面。以及什么被拉向什么？
+  在 VAE 中编码被拉向标准高斯；在 RLHF 中策略被拉向预训练模型；在
+  t-SNE~\cite{vandermaaten2008tsne} 中低维映射的邻居概率被拉向原始数据的那些。
+\end{aibox}
+
+\subsection{代码实践：计算 KL 散度}
+\label{sec:ch07-kl-code}
+
+给两个分布时，SciPy 的 \texttt{stats.entropy} 计算 KL 散度，而
+\texttt{special.rel\_entr} 给出各项 $p \log(p/q)$：
+
+\begin{lstlisting}
+import numpy as np
+from scipy import special, stats
+
+summer = np.array([0.5, 0.25, 0.125, 0.125])
+winter = np.array([0.125, 0.25, 0.125, 0.5])
+stats.entropy(winter, summer, base=2)             # 0.75 比特
+special.rel_entr(winter, summer).sum() / np.log(2)  # 0.75：相同
+
+cross = -np.sum(winter * np.log2(summer))         # 2.5
+cross - stats.entropy(winter, base=2)             # 0.75 = H(p,q) - H(p)
+
+stats.entropy([0.5, 0.5], [0.9, 0.1], base=2)     # 0.737
+stats.entropy([0.9, 0.1], [0.5, 0.5], base=2)     # 0.531：不对称
+stats.entropy([0.5, 0.5], [1.0, 0.0])             # inf
+\end{lstlisting}
+
+没有闭式解时，KL 散度是 $p$ 下的期望，所以可以在 $p$ 的样本上平均 $\log p(x) - \log
+q(x)$ 来估计。用两个高斯检验这一点，\cref{eq:ch07-kl-gauss} 给出精确答案 $\tfrac12$：
+
+\begin{lstlisting}
+rng = np.random.default_rng(0)
+x = rng.normal(loc=1.0, scale=1.0, size=100_000)    # 来自 p 的样本
+np.mean(stats.norm.logpdf(x, 1.0, 1.0)
+        - stats.norm.logpdf(x, 0.0, 1.0))           # 0.499
+\end{lstlisting}
+
+这个蒙特卡洛估计就是实践中 RLHF 的 KL 惩罚的计算方式：把采样文本在策略下与参考模型
+下的对数概率相减并平均。PyTorch 有常见分布的闭式：
+
+\begin{lstlisting}
+import torch
+import torch.nn.functional as F
+from torch.distributions import Normal, kl_divergence
+
+kl_divergence(Normal(0.5, 0.8), Normal(0.0, 1.0))   # 0.168：VAE 那一项
+kl_divergence(Normal(1.0, 1.0), Normal(0.0, 1.0))   # 0.5
+
+p = torch.tensor([[0.5, 0.5]])                  # 每个样本一行
+q = torch.tensor([[0.9, 0.1]])
+F.kl_div(q.log(), p, reduction="batchmean")     # 0.511 = KL(p || q)
+\end{lstlisting}
+
+\begin{warning}
+  \texttt{F.kl\_div(input, target)} 计算的是 $D_{\mathrm{KL}}(\text{target} \,\|\,
+  \text{input})$，与参数书写顺序相反，而且它期望 \texttt{input} 是\emph{对数}概率。
+  互换参数会静默地计算另一个散度（上面变成 $0.368$ 而非 $0.511$），而传入概率而非
+  对数概率会得到无意义的数，这里是 $-1.19$。请使用 \texttt{reduction="batchmean"}：
+  默认的 \texttt{"mean"} 还会除以类别数，对两类会把答案减半。
+\end{warning}
+
+\section{小结}
+\label{sec:ch07-summary}
+
+\begin{itemize}
+  \item 概率为 $p$ 的结果的\emph{意外程度}是 $-\log p$：越罕见的结果携带越多信息，
+    确定的结果毫不携带，独立事件的意外程度相加。用 $\log_2$ 时以比特计量，用自然
+    对数时以纳特计量。
+  \item \emph{熵} $H(X) = -\sum_x p(x) \log p(x)$ 是平均意外程度，度量 $X$ 有多不确定。
+    公平硬币有 $1$ 比特，$\theta = 0.9$ 的硬币有 $0.47$。由香农信源编码定理，它也是
+    任何编码平均每结果能用到的最少比特数。
+  \item 对 $K$ 个结果有 $0 \le H(X) \le \log K$，仅当某个结果确定时取 $0$，仅对均匀
+    分布取 $\log K$。熵是凹的，独立变量的熵相加。
+  \item 密度的\emph{微分熵}不是比特计数：它可为负，且依赖单位。高斯
+    $\mathcal{N}(\mu, \sigma^2)$ 有 $h = \tfrac12 \log(2\pi e \sigma^2)$，是该方差下
+    所有密度中最大的。
+  \item 在人工智能中，softmax 输出的熵度量模型的不确定性，温度控制它。熵还驱动决策
+    树的切分和强化学习中的探索奖励。代码中用 \texttt{scipy.stats.entropy} 或
+    \texttt{special.entr}，它们处理 $0 \log 0 = 0$。
+  \item \emph{交叉熵} $H(p, q) = -\sum_x p(x) \log q(x)$ 是模型 $q$ 对来自 $p$ 的数据
+    的平均意外程度：为 $q$ 构建的编码的代价。由\emph{吉布斯不等式}，$H(p, q) \ge
+    H(p)$，当且仅当 $q = p$ 时取等号。它不对称，且若 $q$ 排除 $p$ 所允许的结果则为
+    无穷。
+  \item 用独热标签时，交叉熵是 $-\log q_c$，即正确类别的负对数似然，所以交叉熵训练
+    就是最大似然。它关于 logits 的梯度是 $\vect{q} - \vect{y}$，对自信的错误预测仍
+    很大，而 sigmoid 输出上的平方误差在那里停滞。
+  \item 软目标推广了这个损失：标签平滑把标签与均匀分布混合以抑制过度自信，蒸馏用
+    教师的预测作目标。语言模型的损失从接近 $\log V$ 开始，其困惑度是 $e^{\text{损失}}$，
+    其损失无法降到文本的熵以下。代码中用 log-sum-exp 从 logits 算损失，并给
+    \texttt{F.cross\_entropy} 传 logits 而非概率。
+  \item \emph{KL 散度} $D_{\mathrm{KL}}(p \,\|\, q) = H(p, q) - H(p) = \sum_x p(x)
+    \log\bigl(p(x)/q(x)\bigr)$ 是错误模型的额外代价。它永不为负、仅当 $q = p$ 时为
+    $0$，但并非距离：它不对称且破坏三角不等式。与微分熵不同，它不依赖单位。
+  \item 最大化似然、最小化交叉熵、最小化 $D_{\mathrm{KL}}(p_{\text{data}} \,\|\,
+    q_\theta)$ 是同一个目标，因为 $H(p_{\text{data}})$ 不依赖模型。
+  \item 正向 KL，$D_{\mathrm{KL}}(p \,\|\, q)$，使模型覆盖数据覆盖的一切；反向 KL，
+    $D_{\mathrm{KL}}(q \,\|\, p)$，使它落在一个模式上。高斯之间的 KL 散度有闭式，
+    对 $\mathcal{N}(0, 1)$ 是 $\tfrac12(\mu^2 + \sigma^2 - 1 - \log \sigma^2)$，即 VAE
+    的正则项。
+  \item KL 项使模型贴近参考：VAE 的编码贴近标准高斯，RLHF 的策略贴近其预训练模型，
+    学生贴近其教师。互信息 $I(X; Y)$ 是到独立的 KL 散度。代码中 \texttt{F.kl\_div(
+    input, target)} 计算 $D_{\mathrm{KL}}(\text{target} \,\|\, \text{input})$，并期望
+    \texttt{input} 是对数概率。
+\end{itemize}
+
+Cover 与 Thomas~\cite{cover2006elements} 是信息论的标准入门，包括信源编码定理与互
+信息，本章仅作了陈述。香农的原始论文~\cite{shannon1948mathematical} 至今仍可读。
